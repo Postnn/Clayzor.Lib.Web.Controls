@@ -16,6 +16,7 @@
            Variant="@_opt.Variant"
            Margin="@_opt.Margin"
            Class="@FieldClass"
+           PopoverClass="clay-dropdown-popover"
            data-draft-key="@_opt.DraftKey"
            data-clay-focus-editor="@(_opt.Disabled || _opt.ReadOnly ? null : string.Empty)"
            data-clay-fixed-picker="@(_opt.AdvanceFocusOnSelection && !_opt.Disabled && !_opt.ReadOnly ? _focus.Key : null)">
@@ -33,8 +34,8 @@
     private ClayEditorFocusClient _focus = null!;
 
     private string FieldClass => _opt.Required && !_opt.Disabled && !_opt.ReadOnly && IsDisplayEmpty
-        ? $"clay-form-field clay-required-empty {_opt.Class}"
-        : $"clay-form-field {_opt.Class}";
+        ? $"clay-form-field clay-dropdown clay-required-empty {_opt.Class}"
+        : $"clay-form-field clay-dropdown {_opt.Class}";
 
     private bool IsDisplayEmpty => Value is null || Value is string { Length: 0 } &&
         Items?.Any(item => EqualityComparer<TValue>.Default.Equals(ValueSelector(item), Value) &&
