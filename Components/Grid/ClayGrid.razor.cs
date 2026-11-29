@@ -236,7 +236,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     {
         if (firstRender)
         {
-            if (_opt.Dynamic)
+            if (_opt.Dynamic && _opt.RegisterChildRefresh)
             {
                 _dotnetRef ??= DotNetObjectReference.Create(this);
                 await JS.InvokeVoidAsync("clayFormWindow.registerRefresh", _formWindowRegistrationId, _dotnetRef);

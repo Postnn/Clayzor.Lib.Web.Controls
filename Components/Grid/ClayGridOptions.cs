@@ -177,4 +177,7 @@ public sealed class ClayGridOptions
 
     /// <summary>Обязательный контекст вложенного динамического списка, заданный вызывающей страницей.</summary>
     public ClayGridDynamicContext? DynamicContext { get; set; }
+
+    /// <summary>Регистрировать собственный callback обновления после дочерней формы.</summary>
+    public bool RegisterChildRefresh { get; set; } = true;
 }
