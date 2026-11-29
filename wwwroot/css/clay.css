@@ -2550,6 +2550,51 @@ body {
         }
     }
 
+    /* Внутренний outline не пересекает легенду: фокус показывает штатная рамка fieldset. */
+    .clay-text {
+        min-width: 0;
+    }
+
+    :is(.clay-text, .clay-dropdown) .mud-input.mud-input-outlined:has(> .mud-input-slot:focus-visible) {
+        outline: none;
+    }
+
+    .clay-text .mud-input-control .mud-input-label-outlined {
+        max-width: calc(100% - 28px) !important;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .clay-text .mud-input-control:not(:focus-within) .mud-input:not(.mud-shrink) ~ .mud-input-label-outlined {
+        transform: translate(9px, 7px) scale(1) !important;
+    }
+
+    .clay-dropdown-popover .mud-list-item {
+        min-height: 0;
+        padding: 4px 8px;
+        line-height: 1.25;
+    }
+
+    .clay-dropdown-popover .mud-list-item-text {
+        margin-top: 0;
+        margin-bottom: 0;
+        line-height: 1.25;
+    }
+
+    .clay-dropdown-popover .mud-list-item-text .mud-typography {
+        line-height: 1.25;
+    }
+
+    /* Placeholder однострочного ClayText остаётся по вертикальному центру рамки. */
+    .clay-text .mud-input:has(> input.mud-input-root) {
+        align-items: center;
+
+        & > .mud-input-root::placeholder {
+            line-height: normal;
+        }
+    }
+
     /* Placeholder проверяет текущий ввод, а класс списка — отсутствие выбранного значения. */
     :is(.clay-required-editable.mud-input-control, .clay-required-editable .mud-input-control)
         .mud-input:has(> :placeholder-shown:not(:disabled)):not(.mud-disabled),
