@@ -1894,8 +1894,9 @@ body {
 }
 
 .clay-select-input:focus {
-    border-color: var(--mud-palette-primary);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-primary);
+    border-width: var(--clay-focus-width, 2px);
+    border-color: var(--clay-field-focus, var(--clay-focus, var(--mud-palette-primary)));
+    box-shadow: none;
 }
 
 .clay-select-input::placeholder {
@@ -2550,13 +2551,8 @@ body {
         }
     }
 
-    /* Внутренний outline не пересекает легенду: фокус показывает штатная рамка fieldset. */
     .clay-text {
         min-width: 0;
-    }
-
-    :is(.clay-text, .clay-dropdown) .mud-input.mud-input-outlined:has(> .mud-input-slot:focus-visible) {
-        outline: none;
     }
 
     .clay-text .mud-input-control .mud-input-label-outlined {
@@ -2644,11 +2640,6 @@ body {
         }
     }
 
-    /* Пунктир оставляет отдельными заливку Required, контур ошибки и внутренний outline фокуса. */
-    .clay-field-change:is([data-clay-field-changed], [data-clay-field-raw-changed]):where(:not(:has(> .clay-collection-field))) :is(.mud-input-outlined, .clay-select-input) {
-        --clay-field-focus-offset: -7px;
-    }
-
     .clay-field-change .clay-select-field:has(> .clay-select-input[data-clay-required-empty]) {
         --clay-field-dirty: var(--clay-dirty-on-required);
     }
@@ -2683,17 +2674,21 @@ body {
         white-space: nowrap;
     }
 
-    /* Внутренняя рамка фокуса сохраняет геометрию и оставляет видимым контур ошибки. */
+    :is(.clay-form-field, .clay-entity-form, .mud-dialog) .mud-input-outlined:not(.mud-input-error):focus-within .mud-input-outlined-border,
+    .mud-input-outlined.clay-form-field:not(.mud-input-error):focus-within .mud-input-outlined-border {
+        border-width: var(--clay-focus-width, 2px);
+        border-color: var(--clay-field-focus, var(--clay-focus, var(--mud-palette-primary)));
+    }
+
     :is(.clay-form-field, .clay-entity-form, .mud-dialog) .mud-input:has(> .mud-input-slot:focus-visible),
     .mud-input.clay-form-field:has(> textarea.mud-input-root:focus-visible),
     .clay-select-input:focus-visible {
-        outline: 2px solid var(--clay-field-focus, var(--clay-focus, var(--mud-palette-primary)));
-        outline-offset: var(--clay-field-focus-offset, -4px);
+        outline: none;
     }
 
     :is(.clay-entity-form, .clay-form-field, .clay-select, .mud-dialog)
         :is(button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]):focus-visible {
-        outline: 2px solid var(--clay-field-focus, var(--clay-focus, var(--mud-palette-primary)));
+        outline: var(--clay-focus-width, 2px) solid var(--clay-field-focus, var(--clay-focus, var(--mud-palette-primary)));
         outline-offset: -2px;
     }
 
@@ -2707,9 +2702,12 @@ body {
             outline-color: CanvasText;
         }
 
-        :is(.clay-form-field, .clay-entity-form, .mud-dialog) .mud-input:has(> .mud-input-slot:focus-visible),
-        .mud-input.clay-form-field:has(> textarea.mud-input-root:focus-visible),
-        .clay-select-input:focus-visible,
+        :is(.clay-form-field, .clay-entity-form, .mud-dialog) .mud-input-outlined:focus-within .mud-input-outlined-border,
+        .mud-input-outlined.clay-form-field:focus-within .mud-input-outlined-border,
+        .clay-select-input:focus {
+            border-color: Highlight;
+        }
+
         :is(.clay-entity-form, .clay-form-field, .clay-select, .mud-dialog)
             :is(button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]):focus-visible {
             outline-color: Highlight;
@@ -2836,7 +2834,7 @@ body {
         }
 
         .mud-input-outlined:not(.mud-input-error):focus-within .mud-input-outlined-border {
-            border-color: var(--clay-focus);
+            border-color: var(--clay-field-focus, var(--clay-focus));
         }
 
         .mud-popover .mud-menu-list,
