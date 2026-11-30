@@ -8,7 +8,7 @@
     @if (hasLabel)
     {
         <label class="clay-field-label" for="@_opt.For">
-            @_opt.Label@if (_opt.Required) { <span class="clay-field-required" aria-hidden="true">*</span> }
+            @_opt.Label:@if (_opt.Required) { <span class="clay-field-required" aria-hidden="true">*</span> }
         </label>
     }
     <div class="clay-field-control">@ChildContent</div>
