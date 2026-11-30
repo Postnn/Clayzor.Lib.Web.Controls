@@ -15,10 +15,11 @@ public partial class ClayTreeView
     /// <summary>Подпись под индикатором загрузки.</summary>
     private string? _busyLabel;
 
-    /// <summary>Выполняет операцию под оверлеем .clay-busy, если <see cref="ClayTreeOptions.ShowBusyOverlay"/>.</summary>
+    /// <summary>Выполняет операцию под оверлеем .clay-busy; при восстановлении пути не сбрасывает внешний оверлей.</summary>
     private async Task RunBusyAsync(string label, Func<Task> work)
     {
-        if (Options.ShowBusyOverlay)
+        var showOverlay = Options.ShowBusyOverlay && !_isRestoring;
+        if (showOverlay)
         {
             _busyLabel = label;
             _isBusy    = true;
@@ -37,7 +38,7 @@ public partial class ClayTreeView
         }
         finally
         {
-            if (Options.ShowBusyOverlay)
+            if (showOverlay)
             {
                 _isBusy   = false;
                 _busyLabel = null;
