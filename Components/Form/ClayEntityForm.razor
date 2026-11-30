@@ -1,24 +1,29 @@
-<div class="clay-entity-form-layout">
-    <MudPaper Class="@($"clay-entity-form {_opt.Class}")"
-              MaxWidth="@_opt.MaxWidth"
-              Elevation="@_opt.Elevation">
-        <div class="clay-entity-form-toolbar">
-            @Toolbar
-            @EntityFormActions
-        </div>
-        <div class="clay-entity-form-content">
-            @ChildContent
-        </div>
-    </MudPaper>
-    @if (Footer is not null)
-    {
-        <MudPaper Class="clay-entity-form-footer" MaxWidth="@_opt.MaxWidth" Elevation="0">
-            @Footer
+@using Clayzor.Lib.Web.Controls.Components.Presence
+
+<CascadingValue Value="_presence" IsFixed="true">
+    <div class="clay-entity-form-layout">
+        <MudPaper Class="@($"clay-entity-form {_opt.Class}")"
+                  MaxWidth="@_opt.MaxWidth"
+                  Elevation="@_opt.Elevation">
+            <div class="clay-entity-form-toolbar">
+                @Toolbar
+                @EntityFormActions
+            </div>
+            <div class="clay-entity-form-content">
+                @ChildContent
+            </div>
         </MudPaper>
-    }
-</div>
+        @if (Footer is not null)
+        {
+            <MudPaper Class="clay-entity-form-footer" MaxWidth="@_opt.MaxWidth" Elevation="0">
+                @Footer
+            </MudPaper>
+        }
+    </div>
+</CascadingValue>
 
 @code {
+    private readonly ClayPresenceFormContext _presence = new();
     private ClayEntityFormOptions _opt = new();
 
     [CascadingParameter(Name = "EntityFormActions")] private RenderFragment? EntityFormActions { get; set; }

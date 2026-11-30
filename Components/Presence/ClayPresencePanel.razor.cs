@@ -17,6 +17,8 @@ public partial class ClayPresencePanel : IAsyncDisposable
     [Inject] private AuthenticationStateProvider Authentication { get; set; } = null!;
     [Inject] private ILogger<ClayPresencePanel> Logger { get; set; } = null!;
 
+    [CascadingParameter] private ClayPresenceFormContext? FormContext { get; set; }
+
     private ClayPresenceCircuit? _circuit;
     private ClayPresenceTarget? _current;
     private CancellationTokenSource? _generation;
@@ -25,16 +27,13 @@ public partial class ClayPresencePanel : IAsyncDisposable
     private bool _unavailable;
     private bool _disposed;
 
-    private string Status => _participants is null
-        ? _unavailable ? "Не удалось получить сведения о присутствии" : "Подключение к сведениям о присутствии…"
-        : "Других редакторов сейчас нет";
-
     /// <inheritdoc />
     protected override void OnParametersSet()
     {
         if (_current != Target)
         {
             _current = Target;
+            FormContext?.SetTarget(Target);
             Invalidate(unavailable: false);
         }
     }
@@ -95,6 +94,7 @@ public partial class ClayPresencePanel : IAsyncDisposable
                 token.ThrowIfCancellationRequested();
                 _participants = snapshot?.Participants;
                 _unavailable = snapshot is null;
+                FormContext?.SetParticipants(_participants);
                 StateHasChanged();
             }
             while (await timer.WaitForNextTickAsync(token));
@@ -143,17 +143,20 @@ public partial class ClayPresencePanel : IAsyncDisposable
         previous?.Cancel();
         _participants = null;
         _unavailable = unavailable;
+        FormContext?.SetParticipants(null);
     }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        FormContext?.Clear(_current);
         if (_circuit is not null)
             _circuit.Changed -= ConnectionChanged;
         Authentication.AuthenticationStateChanged -= AuthenticationChanged;
         Invalidate(unavailable: true);
-        await Task.WhenAll(_workers);
+        try { await Task.WhenAll(_workers).WaitAsync(TimeSpan.FromSeconds(1)); }
+        catch (TimeoutException) { }
     }
 }
 
