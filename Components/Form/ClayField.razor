@@ -1,0 +1,28 @@
+@namespace Clayzor.Lib.Web.Controls.Components.Form
+
+@{
+    var hasLabel = !string.IsNullOrWhiteSpace(_opt.Label);
+    var placement = _opt.Placement == ClayLabelPlacement.Left ? "left" : "above";
+}
+<div class="clay-field clay-field--@placement @(hasLabel ? null : "clay-field--without-label")">
+    @if (hasLabel)
+    {
+        <label class="clay-field-label" for="@_opt.For">
+            @_opt.Label@if (_opt.Required) { <span class="clay-field-required" aria-hidden="true">*</span> }
+        </label>
+    }
+    <div class="clay-field-control">@ChildContent</div>
+</div>
+
+@code {
+    private ClayFieldOptions _opt = new();
+
+    /// <summary>Настройки подписи и компоновки поля.</summary>
+    [Parameter] public ClayFieldOptions? Options { get; set; }
+
+    /// <summary>Контрол и его штатное сообщение валидации.</summary>
+    [Parameter, EditorRequired] public required RenderFragment ChildContent { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet() => _opt = Options ?? new ClayFieldOptions();
+}

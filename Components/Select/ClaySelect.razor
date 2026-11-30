@@ -1,12 +1,10 @@
 @typeparam TItem where TItem : class
 @typeparam TValue
 @inherits MudFormComponent<TValue, TValue>
+@using Clayzor.Lib.Web.Controls.Components.Form
 
+<ClayField Options="_fieldOptions">
 <div class="clay-select @ResolvedOptions.Class @(HasErrors || HasReadError ? "clay-select--error" : null)">
-    @if (!string.IsNullOrWhiteSpace(ResolvedOptions.Label))
-    {
-        <label class="clay-select-label" for="@InputId">@ResolvedOptions.Label</label>
-    }
     <div class="clay-select-field">
         <input @ref="_inputRef"
                id="@InputId"
@@ -140,3 +138,4 @@
         <div class="clay-select-validation">@ValidationMessage</div>
     }
 </div>
+</ClayField>

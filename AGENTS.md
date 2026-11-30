@@ -49,8 +49,9 @@
 | **ClayErrorBar** — баннер ошибок БД с детализацией | [docs/clay-error-bar.md](docs/clay-error-bar.md) |
 | **ClayDbReconnectOverlay** — оверлей при недоступности SQL Server | — |
 | **ClayButton** — обёртка `MudTooltip` + `MudIconButton` с авто-сбросом тултипа | — |
-| **ClayText / ClayTextBox / ClayTextArea / ClayNumber / ClayDatePicker / ClayTime** — общие поля форм по аналогии с legacy; `ClayText` использует outlined-легенду без наложения внутреннего focus-контура, центрирует placeholder и переиспользует механику `ClayTextBox` | — |
-| **ClayDropDownList** — нередактируемый список фиксированных значений по аналогии с legacy; штатная рамка фокуса без внутреннего outline и компактный popup | — |
+| **ClayField** — общий каркас label/контрол/ошибка; `LabelPlacement=Above` по умолчанию, `Left` для компактных форм и `Above` на узком экране | — |
+| **ClayText / ClayTextBox / ClayTextArea / ClayNumber / ClayDatePicker / ClayTime** — общие поля форм по аналогии с legacy; используют `ClayField` с внешним label, центрируют placeholder и переиспользуют механику `ClayTextBox` | — |
+| **ClayDropDownList** — нередактируемый список фиксированных значений по аналогии с legacy; использует `ClayField`, штатную рамку фокуса без внутреннего outline и компактный popup | — |
 | **ClayRadioGroup\<TValue\>** — типизированная radio-группа для enum и других фактических значений поля, без индексов вариантов | — |
 | **ClayToolbar / ClayToolbarButton** — панель команд формы редактирования | — |
 | **ClayEntityForm** — общий каркас отдельной формы: `Toolbar` и `Footer` неподвижны, прокручивается только `ChildContent`; стандартные отступы панели и выравнивание кнопок по золотой полосе | — |

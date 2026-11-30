@@ -8,6 +8,9 @@ public abstract class ClayInputOptions
     /// <summary>Подпись поля.</summary>
     public string Label { get; set; } = string.Empty;
 
+    /// <summary>Размещение подписи над полем или слева от него.</summary>
+    public ClayLabelPlacement LabelPlacement { get; set; } = ClayLabelPlacement.Above;
+
     /// <summary>Признак обязательного заполнения.</summary>
     public bool Required { get; set; }
 

@@ -3,34 +3,39 @@
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
 
-<MudSelect T="TValue"
-           Value="@Value"
-           ValueChanged="@AcceptValueAsync"
-           OpenChanged="@OnOpenChangedAsync"
-           Label="@_opt.Label"
-           Placeholder="@_opt.Placeholder"
-           Required="@_opt.Required"
-           RequiredError="@_opt.RequiredError"
-           Disabled="@_opt.Disabled"
-           ReadOnly="@_opt.ReadOnly"
-           Variant="@_opt.Variant"
-           Margin="@_opt.Margin"
-           Class="@FieldClass"
-           PopoverClass="clay-dropdown-popover"
-           data-draft-key="@_opt.DraftKey"
-           data-clay-focus-editor="@(_opt.Disabled || _opt.ReadOnly ? null : string.Empty)"
-           data-clay-fixed-picker="@(_opt.AdvanceFocusOnSelection && !_opt.Disabled && !_opt.ReadOnly ? _focus.Key : null)">
-    @if (Items is not null)
-    {
-        @foreach (var item in Items)
+<ClayField Options="_fieldOptions">
+    <MudSelect T="TValue"
+               InputId="@_inputId"
+               Value="@Value"
+               ValueChanged="@AcceptValueAsync"
+               OpenChanged="@OnOpenChangedAsync"
+               Label=""
+               Placeholder="@_opt.Placeholder"
+               Required="@_opt.Required"
+               RequiredError="@_opt.RequiredError"
+               Disabled="@_opt.Disabled"
+               ReadOnly="@_opt.ReadOnly"
+               Variant="@_opt.Variant"
+               Margin="@_opt.Margin"
+               Class="@FieldClass"
+               PopoverClass="clay-dropdown-popover"
+               data-draft-key="@_opt.DraftKey"
+               data-clay-focus-editor="@(_opt.Disabled || _opt.ReadOnly ? null : string.Empty)"
+               data-clay-fixed-picker="@(_opt.AdvanceFocusOnSelection && !_opt.Disabled && !_opt.ReadOnly ? _focus.Key : null)">
+        @if (Items is not null)
         {
-            <MudSelectItem T="TValue" Value="@ValueSelector(item)">@TextSelector(item)</MudSelectItem>
+            @foreach (var item in Items)
+            {
+                <MudSelectItem T="TValue" Value="@ValueSelector(item)">@TextSelector(item)</MudSelectItem>
+            }
         }
-    }
-</MudSelect>
+    </MudSelect>
+</ClayField>
 
 @code {
     private ClayDropDownListOptions _opt = new();
+    private readonly string _inputId = $"clay-dropdown-{Guid.NewGuid():N}";
+    private readonly ClayFieldOptions _fieldOptions = new();
     private ClayEditorFocusClient _focus = null!;
 
     private string FieldClass => _opt.Required && !_opt.Disabled && !_opt.ReadOnly && IsDisplayEmpty
@@ -60,7 +65,14 @@
     [Parameter] public ClayDropDownListOptions? Options { get; set; }
 
     /// <inheritdoc />
-    protected override void OnParametersSet() => _opt = Options ?? new ClayDropDownListOptions();
+    protected override void OnParametersSet()
+    {
+        _opt = Options ?? new ClayDropDownListOptions();
+        _fieldOptions.Label = _opt.Label;
+        _fieldOptions.Required = _opt.Required;
+        _fieldOptions.Placement = _opt.LabelPlacement;
+        _fieldOptions.For = _inputId;
+    }
 
     /// <inheritdoc />
     protected override void OnInitialized() => _focus = new(JS);

@@ -261,6 +261,61 @@ body {
 }
 
 /* ── Inputs ── */
+.clay-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
+}
+
+.clay-field--without-label,
+.clay-field--without-label > .clay-field-control {
+    display: contents;
+}
+
+.clay-field-control {
+    min-width: 0;
+}
+
+.clay-field .mud-input-control {
+    margin-top: 0;
+}
+
+.clay-field-label {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--mud-palette-text-secondary);
+    font-size: var(--clay-font-size);
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.clay-field-required {
+    margin-inline-start: 2px;
+}
+
+.clay-field--left {
+    grid-template-columns: var(--clay-field-label-width, 10rem) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 8px;
+}
+
+.clay-field--left > .clay-field-label {
+    padding-top: 6px;
+}
+
+@media (max-width: 600px) {
+    .clay-field--left {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .clay-field--left > .clay-field-label {
+        padding-top: 0;
+    }
+}
+
 .mud-input-outlined .mud-input-outlined-border {
     border-radius: var(--clay-radius) !important;
 }
@@ -1867,12 +1922,6 @@ body {
     font-size: var(--clay-font-size);
 }
 
-.clay-select-label {
-    display: block;
-    margin-bottom: 4px;
-    color: var(--mud-palette-text-secondary);
-}
-
 .clay-select-field {
     position: relative;
     display: flex;
@@ -2015,9 +2064,18 @@ body {
     outline-offset: -1px;
 }
 
-.clay-select-validation {
+.clay-select-validation,
+.mud-input-helper-text.mud-input-error {
     margin-top: 4px;
     color: var(--mud-palette-error);
+    font-size: var(--clay-font-size-secondary);
+    font-weight: 400;
+    line-height: 1.25;
+}
+
+.clay-field .mud-input-control-helper-container:has(.mud-input-error) {
+    margin-top: 0;
+    padding-inline: 0 !important;
 }
 
 .clay-select-read-error {
@@ -2553,17 +2611,6 @@ body {
 
     .clay-text {
         min-width: 0;
-    }
-
-    .clay-text .mud-input-control .mud-input-label-outlined {
-        max-width: calc(100% - 28px) !important;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .clay-text .mud-input-control:not(:focus-within) .mud-input:not(.mud-shrink) ~ .mud-input-label-outlined {
-        transform: translate(9px, 7px) scale(1) !important;
     }
 
     .clay-dropdown-popover .mud-list-item {

@@ -1,30 +1,35 @@
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
 
-<MudTextField T="string" @ref="_field"
-              Value="@Value"
-              ValueChanged="@NotifyValueChangedAsync"
-              Label="@_opt.Label"
-              Placeholder="@(_opt.Placeholder ?? (_opt.Required ? " " : null))"
-              InputType="@_opt.InputType"
-              Required="@_opt.Required"
-              RequiredError="@_opt.RequiredError"
-              Disabled="@_opt.Disabled"
-              ReadOnly="@_opt.ReadOnly"
-              MaxLength="@(_opt.MaxLength > 0 ? _opt.MaxLength : int.MaxValue)"
-              Immediate="@_opt.Immediate"
-              Variant="@_opt.Variant"
-              Margin="@_opt.Margin"
-              Class="@FieldClass"
-              OnKeyDown="@CommitEnterAsync"
-              data-draft-key="@(_opt.InputType == InputType.Password ? null : _opt.DraftKey)"
-              data-draft-exclude="@(_opt.InputType == InputType.Password ? string.Empty : null)"
-              data-clay-enter-native="@(_opt.InputType == InputType.Password ? string.Empty : null)"
-              data-clay-text-commit="@(CanCommitEnter ? _focus.Key : null)"
-              data-clay-text-deferred="@(CanCommitEnter && !_opt.Immediate ? string.Empty : null)" />
+<ClayField Options="_fieldOptions">
+    <MudTextField T="string" @ref="_field"
+                  InputId="@_inputId"
+                  Value="@Value"
+                  ValueChanged="@NotifyValueChangedAsync"
+                  Label=""
+                  Placeholder="@(_opt.Placeholder ?? (_opt.Required ? " " : null))"
+                  InputType="@_opt.InputType"
+                  Required="@_opt.Required"
+                  RequiredError="@_opt.RequiredError"
+                  Disabled="@_opt.Disabled"
+                  ReadOnly="@_opt.ReadOnly"
+                  MaxLength="@(_opt.MaxLength > 0 ? _opt.MaxLength : int.MaxValue)"
+                  Immediate="@_opt.Immediate"
+                  Variant="@_opt.Variant"
+                  Margin="@_opt.Margin"
+                  Class="@FieldClass"
+                  OnKeyDown="@CommitEnterAsync"
+                  data-draft-key="@(_opt.InputType == InputType.Password ? null : _opt.DraftKey)"
+                  data-draft-exclude="@(_opt.InputType == InputType.Password ? string.Empty : null)"
+                  data-clay-enter-native="@(_opt.InputType == InputType.Password ? string.Empty : null)"
+                  data-clay-text-commit="@(CanCommitEnter ? _focus.Key : null)"
+                  data-clay-text-deferred="@(CanCommitEnter && !_opt.Immediate ? string.Empty : null)" />
+</ClayField>
 
 @code {
     private ClayTextBoxOptions _opt = new();
+    private readonly string _inputId = $"clay-textbox-{Guid.NewGuid():N}";
+    private readonly ClayFieldOptions _fieldOptions = new();
     private MudTextField<string> _field = null!;
     private ClayEditorFocusClient _focus = null!;
     private int _valueCallbacks;
@@ -45,7 +50,14 @@
     [Parameter] public ClayTextBoxOptions? Options { get; set; }
 
     /// <inheritdoc />
-    protected override void OnParametersSet() => _opt = Options ?? new ClayTextBoxOptions();
+    protected override void OnParametersSet()
+    {
+        _opt = Options ?? new ClayTextBoxOptions();
+        _fieldOptions.Label = _opt.Label;
+        _fieldOptions.Required = _opt.Required;
+        _fieldOptions.Placement = _opt.LabelPlacement;
+        _fieldOptions.For = _inputId;
+    }
 
     /// <inheritdoc />
     protected override void OnInitialized() => _focus = new(JS);

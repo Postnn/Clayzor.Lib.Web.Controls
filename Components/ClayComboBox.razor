@@ -3,32 +3,37 @@
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
 
-<MudSelect T="int"
-           Value="@Value"
-           ValueChanged="@AcceptValueAsync"
-           OpenChanged="@OnOpenChangedAsync"
-           ToStringFunc="@ToStringFunc"
-           Label="@Label"
-           Variant="@Variant"
-           Required="@Required"
-           RequiredError="@RequiredError"
-           Class="@(Required && string.IsNullOrEmpty(ToStringFunc(Value)) ? $"clay-form-field clay-required-empty {Class}" : $"clay-form-field {Class}")"
-           Margin="Margin.Dense"
-           Dense="true"
-           PopoverClass="clay-combo-popover"
-           data-clay-focus-editor=""
-           data-clay-fixed-picker="@(AdvanceFocusOnSelection ? _focus.Key : null)">
-    @if (_items is not null)
-    {
-        @foreach (var item in _items)
+<ClayField Options="_fieldOptions">
+    <MudSelect T="int"
+               InputId="@_inputId"
+               Value="@Value"
+               ValueChanged="@AcceptValueAsync"
+               OpenChanged="@OnOpenChangedAsync"
+               ToStringFunc="@ToStringFunc"
+               Label=""
+               Variant="@Variant"
+               Required="@Required"
+               RequiredError="@RequiredError"
+               Class="@(Required && string.IsNullOrEmpty(ToStringFunc(Value)) ? $"clay-form-field clay-required-empty {Class}" : $"clay-form-field {Class}")"
+               Margin="Margin.Dense"
+               Dense="true"
+               PopoverClass="clay-combo-popover"
+               data-clay-focus-editor=""
+               data-clay-fixed-picker="@(AdvanceFocusOnSelection ? _focus.Key : null)">
+        @if (_items is not null)
         {
-            <MudSelectItem T="int" Value="@item.Id">@item.Name</MudSelectItem>
+            @foreach (var item in _items)
+            {
+                <MudSelectItem T="int" Value="@item.Id">@item.Name</MudSelectItem>
+            }
         }
-    }
-</MudSelect>
+    </MudSelect>
+</ClayField>
 
 @code {
     private List<TItem> _items = [];
+    private readonly string _inputId = $"clay-combo-{Guid.NewGuid():N}";
+    private readonly ClayFieldOptions _fieldOptions = new();
     private ClayEditorFocusClient _focus = null!;
 
     /// <summary>Выбранное значение (Id справочной сущности).</summary>
@@ -46,6 +51,8 @@
     [Parameter] public string? RequiredError { get; set; }
     /// <summary>CSS-классы.</summary>
     [Parameter] public string? Class { get; set; }
+    /// <summary>Размещение подписи над полем или слева от него.</summary>
+    [Parameter] public ClayLabelPlacement LabelPlacement { get; set; } = ClayLabelPlacement.Above;
     /// <summary>После подтверждения выбора переводит фокус внутри активной области формы.</summary>
     [Parameter] public bool AdvanceFocusOnSelection { get; set; }
 
@@ -55,6 +62,10 @@
     protected override void OnParametersSet()
     {
         _items = Items?.ToList() ?? [];
+        _fieldOptions.Label = Label;
+        _fieldOptions.Required = Required;
+        _fieldOptions.Placement = LabelPlacement;
+        _fieldOptions.For = _inputId;
     }
 
     private string ToStringFunc(int v)

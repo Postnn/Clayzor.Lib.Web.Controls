@@ -43,6 +43,9 @@ public sealed class ClaySelectOptions
     /// </summary>
     public string Label { get; set; } = string.Empty;
 
+    /// <summary>Размещение подписи над полем или слева от него.</summary>
+    public Form.ClayLabelPlacement LabelPlacement { get; set; } = Form.ClayLabelPlacement.Above;
+
     /// <summary>
     /// Подсказка в пустом поле. В отключённом и доступном только для чтения состояниях не отображается.
     /// </summary>

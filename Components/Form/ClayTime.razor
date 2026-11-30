@@ -1,32 +1,37 @@
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
 
-<ClayConfirmedTimeInput @ref="_picker" Time="@Value"
-               TimeChanged="@ValueChanged"
-               Label="@_opt.Label"
-               Placeholder="@(_opt.Required ? " " : null)"
-               Required="@_opt.Required"
-               RequiredError="@_opt.RequiredError"
-               Disabled="@_opt.Disabled"
-               ReadOnly="@_opt.ReadOnly"
-               TimeFormat="@_opt.TimeFormat"
-               AmPm="false"
-               Editable="@_opt.Editable"
-               Clearable="@_opt.Clearable"
-               Variant="@_opt.Variant"
-               Margin="@_opt.Margin"
-               Class="@FieldClass"
-               PickerOpened="@Opened"
-               PickerClosed="@ClosedAsync"
-               Submitted="@SubmittedAsync"
-               data-draft-key="@_opt.DraftKey"
-               data-clay-focus-editor="@(_opt.Disabled || _opt.ReadOnly ? null : string.Empty)"
-               data-clay-picker-key="@(CanAdvance ? _focus.Key : null)"
-               data-clay-picker-kind="time"
-               data-clay-enter-native="" />
+<ClayField Options="_fieldOptions">
+    <ClayConfirmedTimeInput @ref="_picker" Time="@Value"
+                   InputId="@_inputId"
+                   TimeChanged="@ValueChanged"
+                   Label=""
+                   Placeholder="@(_opt.Required ? " " : null)"
+                   Required="@_opt.Required"
+                   RequiredError="@_opt.RequiredError"
+                   Disabled="@_opt.Disabled"
+                   ReadOnly="@_opt.ReadOnly"
+                   TimeFormat="@_opt.TimeFormat"
+                   AmPm="false"
+                   Editable="@_opt.Editable"
+                   Clearable="@_opt.Clearable"
+                   Variant="@_opt.Variant"
+                   Margin="@_opt.Margin"
+                   Class="@FieldClass"
+                   PickerOpened="@Opened"
+                   PickerClosed="@ClosedAsync"
+                   Submitted="@SubmittedAsync"
+                   data-draft-key="@_opt.DraftKey"
+                   data-clay-focus-editor="@(_opt.Disabled || _opt.ReadOnly ? null : string.Empty)"
+                   data-clay-picker-key="@(CanAdvance ? _focus.Key : null)"
+                   data-clay-picker-kind="time"
+                   data-clay-enter-native="" />
+</ClayField>
 
 @code {
     private ClayTimeOptions _opt = new();
+    private readonly string _inputId = $"clay-time-{Guid.NewGuid():N}";
+    private readonly ClayFieldOptions _fieldOptions = new();
     private ClayConfirmedTimeInput _picker = null!;
     private ClayPopupPickerFocus<TimeSpan> _focus = null!;
     private bool CanAdvance => !_opt.Disabled && !_opt.ReadOnly;
@@ -45,7 +50,14 @@
     [Parameter] public ClayTimeOptions? Options { get; set; }
 
     /// <inheritdoc />
-    protected override void OnParametersSet() => _opt = Options ?? new ClayTimeOptions();
+    protected override void OnParametersSet()
+    {
+        _opt = Options ?? new ClayTimeOptions();
+        _fieldOptions.Label = _opt.Label;
+        _fieldOptions.Required = _opt.Required;
+        _fieldOptions.Placement = _opt.LabelPlacement;
+        _fieldOptions.For = _inputId;
+    }
 
     /// <inheritdoc />
     protected override void OnInitialized() => _focus = new(JS);

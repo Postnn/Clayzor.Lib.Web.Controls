@@ -31,6 +31,7 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
     private readonly string _inputId = $"clay-select-{Guid.NewGuid():N}";
     private readonly string _listboxId = $"clay-select-list-{Guid.NewGuid():N}";
     private ClaySelectOptions _options = new();
+    private readonly Form.ClayFieldOptions _fieldOptions = new();
     private ElementReference _inputRef;
     private TItem? _currentItem;
     private string _text = string.Empty;
@@ -242,6 +243,10 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
                 $"Тип идентификатора {typeof(TValue).Name} должен допускать null. Используйте Nullable<T> или ссылочный тип.");
 
         _options = Options ?? new ClaySelectOptions();
+        _fieldOptions.Label = _options.Label;
+        _fieldOptions.Required = _options.Required;
+        _fieldOptions.Placement = _options.LabelPlacement;
+        _fieldOptions.For = _inputId;
         if (_options.MaxItems <= 0)
             throw new ArgumentOutOfRangeException(nameof(Options), "MaxItems должен быть больше нуля.");
         if (_options.MinSearchLength < 0)
