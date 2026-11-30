@@ -1,0 +1,33 @@
+@namespace Clayzor.Lib.Web.Controls.Components.Presence
+
+@if (Participants is { Count: > 0 })
+{
+    <MudTooltip Placement="Placement.Bottom">
+        <TooltipContent>
+            <ul class="clay-presence-list">
+                @foreach (var person in Participants)
+                {
+                    <li @key="person.EmployeeId">
+                        <span>@person.DisplayName</span>
+                        <small>@(person.Activity == ClayPresenceActivity.Editing ? "редактирует" : "просматривает")</small>
+                    </li>
+                }
+            </ul>
+        </TooltipContent>
+        <ChildContent>
+            <span class="clay-presence-indicator" tabindex="0" role="group" aria-label="@AriaLabel">
+                <MudIcon Icon="@Icons.Material.Filled.Group" Size="Size.Small" />
+                <span class="clay-presence-count">@Participants.Count</span>
+            </span>
+        </ChildContent>
+    </MudTooltip>
+}
+
+@code {
+    /// <summary>Другие сотрудники, работающие с текущей записью.</summary>
+    [Parameter] public IReadOnlyList<ClayPresenceAccess>? Participants { get; set; }
+
+    private string AriaLabel => Participants is { Count: > 0 }
+        ? $"С записью работают: {string.Join(", ", Participants.Select(person => person.DisplayName))}"
+        : string.Empty;
+}

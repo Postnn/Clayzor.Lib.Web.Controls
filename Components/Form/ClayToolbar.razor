@@ -1,11 +1,23 @@
+@using Clayzor.Lib.Web.Controls.Components.Presence
+@implements IDisposable
+
 <div class="clay-form-toolbar @_opt.Class">
     <MudToolBar Dense="@_opt.Dense" Class="clay-form-toolbar-bar">
         @ChildContent
+        @if (_presence is not null)
+        {
+            <span class="clay-presence-toolbar">
+                <ClayPresenceIndicator Participants="_presence.Participants" />
+            </span>
+        }
     </MudToolBar>
 </div>
 
 @code {
     private ClayToolbarOptions _opt = new();
+    private ClayPresenceFormContext? _presence;
+
+    [CascadingParameter] private ClayPresenceFormContext? PresenceContext { get; set; }
 
     /// <summary>Кнопки и другое содержимое панели.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
@@ -14,5 +26,24 @@
     [Parameter] public ClayToolbarOptions? Options { get; set; }
 
     /// <inheritdoc />
-    protected override void OnParametersSet() => _opt = Options ?? new ClayToolbarOptions();
+    protected override void OnParametersSet()
+    {
+        _opt = Options ?? new ClayToolbarOptions();
+        if (_presence == PresenceContext)
+            return;
+        if (_presence is not null)
+            _presence.Changed -= PresenceChanged;
+        _presence = PresenceContext;
+        if (_presence is not null)
+            _presence.Changed += PresenceChanged;
+    }
+
+    private void PresenceChanged() => _ = InvokeAsync(StateHasChanged);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_presence is not null)
+            _presence.Changed -= PresenceChanged;
+    }
 }

@@ -2871,3 +2871,47 @@ body {
         }
     }
 }
+
+
+.clay-presence-toolbar {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-start: auto;
+    padding-inline-start: 8px;
+}
+
+.clay-presence-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--mud-palette-primary);
+    cursor: default;
+}
+
+.clay-presence-count {
+    min-width: 15px;
+    padding: 0 3px;
+    border-radius: 8px;
+    color: var(--mud-palette-primary-text);
+    background: var(--mud-palette-primary);
+    font-size: 0.6875rem;
+    line-height: 15px;
+    text-align: center;
+}
+
+.clay-presence-list {
+    margin: 0;
+    padding: 4px 8px;
+    list-style: none;
+}
+
+.clay-presence-list li {
+    display: flex;
+    flex-direction: column;
+    padding: 3px 0;
+    line-height: 1.25;
+}
+
+.clay-presence-list small {
+    opacity: 0.8;
+}
