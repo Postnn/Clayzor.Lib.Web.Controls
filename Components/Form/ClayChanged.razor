@@ -1,7 +1,7 @@
 @inject IJSRuntime JS
 
 <div class="clay-changed @_opt.Class">
-    @if (ChangedById is > 0 && ChangedAt is not null)
+    @if (ChangedAt is not null && (ChangedById is not null || !string.IsNullOrWhiteSpace(ChangedByName)))
     {
         <span class="clay-changed-label">@_opt.Label</span>
         @if (!string.IsNullOrWhiteSpace(ChangedByUrl))
