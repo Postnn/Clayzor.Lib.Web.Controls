@@ -1933,7 +1933,7 @@ body {
     flex: 1;
     min-width: 0;
     box-sizing: border-box;
-    padding: 0 8px;
+    padding: 0 14px;
     color: var(--mud-palette-text-primary);
     background: var(--mud-palette-surface);
     border: 1px solid var(--mud-palette-lines-inputs);
@@ -1943,6 +1943,7 @@ body {
 }
 
 .clay-select-input:focus {
+    padding-inline: 13px;
     border-width: var(--clay-focus-width, 2px);
     border-color: var(--clay-field-focus, var(--clay-focus, var(--mud-palette-primary)));
     box-shadow: none;
