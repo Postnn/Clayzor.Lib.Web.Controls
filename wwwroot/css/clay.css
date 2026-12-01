@@ -332,8 +332,15 @@ body {
 }
 
 .mud-dialog {
+    animation: none !important;
     border-radius: var(--clay-radius-surface) !important;
     overflow: hidden;
+    transition: none !important;
+}
+
+.mud-overlay-dialog {
+    animation: none !important;
+    transition: none !important;
 }
 
 /* ── Chips & Badges ── */
@@ -2281,6 +2288,30 @@ body {
     max-width: var(--clay-date-time-width);
     margin-top: 0;
     margin-bottom: 0;
+}
+
+.clay-date-time {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.clay-date-time-date,
+.clay-date-time-time {
+    min-width: 0;
+}
+
+.clay-date-time-content {
+    display: contents;
+}
+
+@media (max-width: 600px) {
+    .clay-date-time {
+        align-items: stretch;
+        flex-direction: column;
+    }
 }
 
 .clay-time .mud-input {

@@ -1,0 +1,98 @@
+@namespace Clayzor.Lib.Web.Controls.Components.Form
+
+<ClayField Options="_fieldOptions">
+    <div class="clay-date-time @(_opt.ShowTime ? "clay-date-time--with-time" : null) @_opt.Class">
+        <div class="clay-date-time-date">
+            <ClayFieldChange Changed="DateModified" RawBaseline="DateRawBaseline">
+                <ClayDatePicker Value="Date" ValueChanged="DateChanged" Options="_dateOptions" />
+            </ClayFieldChange>
+        </div>
+        @if (_opt.ShowTime)
+        {
+            <div class="clay-date-time-time">
+                <ClayFieldChange Changed="TimeModified" RawBaseline="TimeRawBaseline">
+                    <ClayTime Value="Time" ValueChanged="TimeChanged" Options="_timeOptions" />
+                </ClayFieldChange>
+            </div>
+        }
+        @if (ChildContent is not null)
+        {
+            <div class="clay-date-time-content">@ChildContent</div>
+        }
+    </div>
+</ClayField>
+
+@code {
+    private ClayDateTimeOptions _opt = new();
+    private readonly ClayFieldOptions _fieldOptions = new();
+    private ClayDatePickerOptions _dateOptions = new();
+    private ClayTimeOptions _timeOptions = new();
+
+    /// <summary>Текущая дата.</summary>
+    [Parameter] public DateTime? Date { get; set; }
+
+    /// <summary>Событие изменения даты.</summary>
+    [Parameter] public EventCallback<DateTime?> DateChanged { get; set; }
+
+    /// <summary>Текущее время.</summary>
+    [Parameter] public TimeSpan? Time { get; set; }
+
+    /// <summary>Событие изменения времени.</summary>
+    [Parameter] public EventCallback<TimeSpan?> TimeChanged { get; set; }
+
+    /// <summary>Дата отличается от принятого исходного значения.</summary>
+    [Parameter] public bool DateModified { get; set; }
+
+    /// <summary>Время отличается от принятого исходного значения.</summary>
+    [Parameter] public bool TimeModified { get; set; }
+
+    /// <summary>Принятый исходный текст даты.</summary>
+    [Parameter] public string? DateRawBaseline { get; set; }
+
+    /// <summary>Принятый исходный текст времени.</summary>
+    [Parameter] public string? TimeRawBaseline { get; set; }
+
+    /// <summary>Настройки подписи, форматов, состояния и восстановления ввода.</summary>
+    [Parameter] public ClayDateTimeOptions? Options { get; set; }
+
+    /// <summary>Дополнительное действие или связанный контрол после даты и времени.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        _opt = Options ?? new ClayDateTimeOptions();
+        _fieldOptions.Label = _opt.Label;
+        _fieldOptions.Required = _opt.Required;
+        _fieldOptions.Placement = _opt.LabelPlacement;
+        _fieldOptions.For = null;
+        _dateOptions = new ClayDatePickerOptions
+        {
+            Required = _opt.Required,
+            RequiredError = _opt.RequiredError,
+            Disabled = _opt.Disabled,
+            ReadOnly = _opt.ReadOnly,
+            Variant = _opt.Variant,
+            Margin = _opt.Margin,
+            DraftKey = _opt.DateDraftKey ?? (_opt.DraftKey is null ? null : $"{_opt.DraftKey}-date"),
+            DateFormat = _opt.DateFormat,
+            MinDate = _opt.MinDate,
+            MaxDate = _opt.MaxDate,
+            Editable = _opt.Editable,
+            Clearable = _opt.Clearable,
+        };
+        _timeOptions = new ClayTimeOptions
+        {
+            Required = _opt.Required,
+            RequiredError = _opt.RequiredError,
+            Disabled = _opt.Disabled,
+            ReadOnly = _opt.ReadOnly,
+            Variant = _opt.Variant,
+            Margin = _opt.Margin,
+            DraftKey = _opt.TimeDraftKey ?? (_opt.DraftKey is null ? null : $"{_opt.DraftKey}-time"),
+            TimeFormat = _opt.TimeFormat,
+            Editable = _opt.Editable,
+            Clearable = _opt.Clearable,
+        };
+    }
+}
