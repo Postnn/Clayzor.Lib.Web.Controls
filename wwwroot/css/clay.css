@@ -2563,6 +2563,18 @@ body {
     line-height: 18px;
 }
 
+@media (max-width: 600px) {
+    .clay-grid--compact-layout .clay-grid-paginator {
+        flex: 0 0 auto;
+        height: auto;
+        min-height: 28px;
+    }
+
+    .clay-grid--compact-layout .clay-grid-paginator > .mud-stack {
+        flex-wrap: wrap;
+    }
+}
+
 .clay-grid-error-text {
     white-space: pre-line;
     overflow-wrap: anywhere;
