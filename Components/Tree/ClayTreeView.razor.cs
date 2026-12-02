@@ -189,7 +189,7 @@ public partial class ClayTreeView : ComponentBase, IClayTreeView, IDisposable
             _customDb.Dispose();
         }
 
-        _customDb = new DbManager(cs, ErrorHandler);
+        _customDb = Db.CreateIndependent(cs, ErrorHandler);
         _resolvedCsName = Options.ConnectionStringName;
         return _customDb;
     }

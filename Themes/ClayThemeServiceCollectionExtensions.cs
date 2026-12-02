@@ -21,7 +21,7 @@ public static class ClayThemeServiceCollectionExtensions
     {
         services.AddScoped<ClayThemeState>();
         services.AddScoped<IClayThemePreferenceStore>(scope => new InventoryThemePreferenceStore(
-            () => getUser(scope), getSettings(scope)));
+            () => getUser(scope), getSettings(scope), scope.GetService<Clayzor.Lib.DALC.DbManager>()));
         return services;
     }
 }

@@ -7,9 +7,13 @@ using Microsoft.Data.SqlClient;
 namespace Clayzor.Lib.Web.Controls.Themes;
 
 /// <summary>Адресует личные настройки только после проверки аутентифицированного сотрудника.</summary>
+/// <param name="getUser">Получает пользователя текущего доверенного контекста.</param>
+/// <param name="settings">Настройки подключения к базе Инвентаризации.</param>
+/// <param name="sourceDb">Основной менеджер, от которого независимое подключение наследует Windows identity.</param>
 public sealed class InventoryThemePreferenceStore(
     Func<Task<ClaimsPrincipal>> getUser,
-    ClayAppSettings settings) : IClayThemePreferenceStore, IDisposable
+    ClayAppSettings settings,
+    DbManager? sourceDb = null) : IClayThemePreferenceStore, IDisposable
 {
     private DbManager? _db;
     private string? _principal;
@@ -62,7 +66,7 @@ public sealed class InventoryThemePreferenceStore(
             throw new InvalidOperationException("Для настройки темы требуется доверенное подключение к Инвентаризации.");
 
         // Ошибка оформления обрабатывается отдельно и не открывает блокирующий CRUD reconnect overlay.
-        return new DbManager(settings.ConnectionString);
+        return sourceDb?.CreateIndependent(settings.ConnectionString) ?? new DbManager(settings.ConnectionString);
     }
 
     /// <summary>Освобождает отдельное подключение к настройкам.</summary>
