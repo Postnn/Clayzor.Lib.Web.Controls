@@ -4,6 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Clayzor.Lib.Web.Controls</RootNamespace>
+    <StaticWebAssetBasePath>_content/Clayzor</StaticWebAssetBasePath>
     <NoWarn>NU1902</NoWarn>
   </PropertyGroup>
   <ItemGroup>

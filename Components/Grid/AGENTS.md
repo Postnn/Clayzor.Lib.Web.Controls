@@ -50,7 +50,7 @@ Lifecycle behavior покрыт реальными bUnit same-instance tests (7 
 - Перед открытием сервис вызывает виртуальный `GetOptionsAsync` (пока fake-значения по умолчанию вместо веб-сервиса). JS `clayFormWindow.js` применяет сохранённые размер/позицию и записывает их в `localStorage`.
 - Динамический грид регистрирует `window.refresh` → `[JSInvokable] RefreshFromChildAsync()` → `NotifyQueryChanged()`. Дочерняя форма после сохранения вызывает этот callback существующего экземпляра; `opener.location.reload()` в новой связке не выполняется, страница/фильтры/состояние сохраняются. Если родитель координирует несколько связанных компонентов, `RegisterChildRefresh=false` отключает собственную регистрацию грида; родитель вызывает его `RefreshFromChildAsync` в своём общем callback.
 - Регистрация callback использует стабильный GUID компонента. JS сравнивает именно его при unregister, поэтому разные JS-обёртки `DotNetObjectReference` не мешают удалению, а запоздалый dispose старого грида не удаляет callback нового.
-- Приложение должно регистрировать `ClayFormWindowService` (через `AddClayGridDynamic` либо напрямую для статического грида) и подключать `_content/Clayzor.Lib.Web.Controls/js/clayFormWindow.js`.
+- Приложение должно регистрировать `ClayFormWindowService` (через `AddClayGridDynamic` либо напрямую для статического грида) и подключать `_content/Clayzor/js/clayFormWindow.js`.
 
 ### CGFR1.4 — same-instance failed reinit retry
 

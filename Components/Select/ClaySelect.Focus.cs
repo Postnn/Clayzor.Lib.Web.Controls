@@ -4,7 +4,7 @@ namespace Clayzor.Lib.Web.Controls.Components.Select;
 
 public partial class ClaySelect<TItem, TValue>
 {
-    private const string EditorFocusModulePath = "./_content/Clayzor.Lib.Web.Controls/js/clayEditorFocus.js";
+    private const string EditorFocusModulePath = "./_content/Clayzor/js/clayEditorFocus.js";
     private Task<IJSObjectReference>? _editorFocusModule;
 
     private async Task SelectConfirmedItemAsync(TItem item)

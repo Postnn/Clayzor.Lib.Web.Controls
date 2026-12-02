@@ -101,4 +101,4 @@
 | **ClayReflectionCellReader** — читает значение ячейки через рефлексию |
 | **ClayGridExportFileName** — `Sanitize(title)` — убирает недопустимые символы из имени файла |
 
-**Стили компонентов:** общий стиль грида/треев/чипов/диалогов живёт в `wwwroot/css/clay.css`.
+**Стили компонентов:** общий стиль грида/треев/чипов/диалогов живёт в `wwwroot/css/clay.css`. Публичный базовый URL статических ресурсов RCL — `_content/Clayzor` (`StaticWebAssetBasePath` в `Clayzor.Lib.Web.Controls.csproj`).

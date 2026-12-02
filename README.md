@@ -90,7 +90,7 @@ builder.Services.AddClayGridDynamic(); // читает секцию "ClayGrid:Dy
 **3. Подключите стили RCL** в корневом документе (`App.razor` / `index.html`) вместе со стилями MudBlazor:
 
 ```html
-<link href="_content/Clayzor.Lib.Web.Controls/css/clay.css" rel="stylesheet" />
+<link href="_content/Clayzor/css/clay.css" rel="stylesheet" />
 ```
 
 **4. Примените тему** в `MainLayout`:
@@ -198,7 +198,7 @@ builder.Services.AddClayGridDynamic(); // читает секцию "ClayGrid:Dy
 ## Тема и стили
 
 - `ClayTheme` — корпоративная тема (тёмно-синий + золотой акцент). Значения палитры берутся из `ClayColors` (единый источник фирменных hex-цветов) и должны быть C#-литералами, а не `var(...)`, поскольку MudBlazor парсит их через `MudColor.Parse()`.
-- Общие стили грида, деревьев, чипов и диалогов живут в `wwwroot/css/clay.css` и подключаются через `_content/Clayzor.Lib.Web.Controls/css/clay.css`. Правьте именно этот файл, а не копии в приложениях (см. `STYLE_RULES.md`).
+- Общие стили грида, деревьев, чипов и диалогов живут в `wwwroot/css/clay.css` и подключаются через `_content/Clayzor/css/clay.css`. Правьте именно этот файл, а не копии в приложениях (см. `STYLE_RULES.md`).
 
 ## Документация
 

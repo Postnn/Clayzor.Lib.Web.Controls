@@ -47,7 +47,7 @@
         try
         {
             _module ??= JS.InvokeAsync<IJSObjectReference>("import",
-                "./_content/Clayzor.Lib.Web.Controls/js/clayFieldChange.js").AsTask();
+                "./_content/Clayzor/js/clayFieldChange.js").AsTask();
             var module = await _module;
             var state = (RawBaseline, WatchLookupRaw, Changed);
             if (_disposed || _applied == state) return;

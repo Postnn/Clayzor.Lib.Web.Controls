@@ -772,7 +772,7 @@ UI — панель фильтров (filter tray) с drag-and-drop заголо
 - Заголовки колонок должны содержать `data-col-sql` с SQL-именем
 - `DragAndDropEnabled="false"` на всех `TemplateColumn` — MudBlazor не участвует в drag-and-drop колонок
 - `ClayGrid` должен иметь уникальный `Id` (используется для поиска корневого элемента)
-- `App.razor` должен подключать JS: `<script src="_content/Clayzor.Lib.Web.Controls/js/clayGridColumnDrag.js"></script>`
+- `App.razor` должен подключать JS: `<script src="_content/Clayzor/js/clayGridColumnDrag.js"></script>`
 - CSS-индикатор (`.clay-grid-drop-indicator`) определён в `clay.css`
 
 ### ClayGrid → JS-методы

@@ -169,13 +169,13 @@ JS-скрипт нужен и родительскому окну, и дочер
 Приложение с `ClaySelect` подключает:
 
 ```html
-<script src="_content/Clayzor.Lib.Web.Controls/js/claySelect.js"></script>
+<script src="_content/Clayzor/js/claySelect.js"></script>
 ```
 
 При использовании внешнего поиска дополнительно:
 
 ```html
-<script src="_content/Clayzor.Lib.Web.Controls/js/claySelectAdvancedSearch.js"></script>
+<script src="_content/Clayzor/js/claySelectAdvancedSearch.js"></script>
 ```
 
 ## Карта файлов

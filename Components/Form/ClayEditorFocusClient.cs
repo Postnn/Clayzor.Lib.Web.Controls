@@ -4,7 +4,7 @@ namespace Clayzor.Lib.Web.Controls.Components.Form;
 
 internal sealed class ClayEditorFocusClient(IJSRuntime js) : IAsyncDisposable
 {
-    private const string ModulePath = "./_content/Clayzor.Lib.Web.Controls/js/clayEditorFocus.js";
+    private const string ModulePath = "./_content/Clayzor/js/clayEditorFocus.js";
     private Task<IJSObjectReference>? _module;
     private bool _disposed;
     internal string Key { get; } = Guid.NewGuid().ToString("N");
