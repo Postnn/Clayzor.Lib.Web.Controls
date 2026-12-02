@@ -1,21 +1,23 @@
 @using Clayzor.Lib.Web.Settings
 @inject ClayAppSettings Settings
+@inject ISnackbar Snackbar
 
-@if (Form is null)
-{
-    <span>Документация формы недоступна</span>
-}
-else if (ClayFormHelpUrl.Resolve(Settings.UriWikiHelp, Form) is { } url)
+@if (FormUrl is { } url)
 {
     <ClayButton Icon="@Icons.Material.Outlined.HelpOutline" Text="Документация"
-                Href="@url" Target="_blank" />
+                Href="@url" Target="_blank" Class="ms-2" />
 }
 else
 {
-    <span>Справка не настроена</span>
+    <ClayButton Icon="@Icons.Material.Outlined.HelpOutline" Text="Справка не настроена"
+                AriaLabel="Справка" OnClick="NotifyHelpUnavailable" Class="ms-2" />
 }
 
 @code {
     /// <summary>Метаданные справки текущей формы.</summary>
     [Parameter] public ClayFormHelp? Form { get; set; }
+
+    private string? FormUrl => Form is null ? null : ClayFormHelpUrl.Resolve(Settings.UriWikiHelp, Form);
+
+    private void NotifyHelpUnavailable() => Snackbar.Add("Справка не настроена", Severity.Info);
 }

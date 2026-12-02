@@ -101,4 +101,4 @@
 | **ClayReflectionCellReader** — читает значение ячейки через рефлексию |
 | **ClayGridExportFileName** — `Sanitize(title)` — убирает недопустимые символы из имени файла |
 
-**Стили компонентов:** общий стиль грида/треев/чипов/диалогов живёт в `wwwroot/css/clay.css`. Публичный базовый URL статических ресурсов RCL — `_content/Clayzor` (`StaticWebAssetBasePath` в `Clayzor.Lib.Web.Controls.csproj`).
+**Стили компонентов:** общий стиль грида/треев/чипов/диалогов живёт в `wwwroot/css/clay.css`. Публичный базовый URL статических ресурсов RCL — `_content/Clayzor` (`StaticWebAssetBasePath` в `Clayzor.Lib.Web.Controls.csproj`). Плотность независима от цветовой темы: `ClayDensityState`, `ClayDensitySelector`, `data-density` и CSS-токены; Compact — 11 px, строка 22 px, контрол 24 px, Comfortable сохраняет 14/32 px.

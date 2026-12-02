@@ -3,18 +3,22 @@
     {
         <MudIconButton Icon="@Icon" Size="@Size" Class="@Class"
                        Href="@Href" Target="@Target" Disabled="@Disabled"
-                       aria-label="@Text" rel="@LinkRel" />
+                       aria-label="@(AriaLabel ?? Text)" rel="@LinkRel" />
     }
     else
     {
         <MudIconButton Icon="@Icon" Size="@Size" Class="@Class"
-                       OnClick="@HandleClick" Disabled="@Disabled" />
+                       OnClick="@HandleClick" Disabled="@Disabled"
+                       aria-label="@(AriaLabel ?? Text)" />
     }
 </MudTooltip>
 
 @code {
     /// <summary>Текст тултипа.</summary>
     [Parameter] public string Text { get; set; } = "";
+
+    /// <summary>Доступное имя кнопки; если не задано, используется текст тултипа.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
 
     /// <summary>Позиция тултипа относительно кнопки.</summary>
     [Parameter] public Placement Placement { get; set; } = Placement.Bottom;

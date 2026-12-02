@@ -41,9 +41,21 @@
     --clay-radius:      4px;
     --clay-radius-surface: 8px;
     --clay-control-height: 32px;
+    --clay-grid-row-height: 32px;
+    --clay-grid-header-height: 32px;
+    --clay-select-button-width: 32px;
     --clay-date-time-width: 180px;
     --clay-accent:      3px;        /* Gold underline accent */
     --clay-white:       #FFFFFF;
+}
+
+:root[data-density="compact"] {
+    --clay-font-size: 11px;
+    --clay-font-size-secondary: 10px;
+    --clay-control-height: 24px;
+    --clay-grid-row-height: 22px;
+    --clay-grid-header-height: 25px;
+    --clay-select-button-width: 24px;
 }
 
 html {
@@ -226,7 +238,7 @@ body {
 }
 
 .mud-table .mud-table-head .mud-table-row {
-    height: 32px;
+    height: var(--clay-grid-header-height);
 }
 
 .mud-table .mud-table-head .mud-table-cell {
@@ -242,7 +254,7 @@ body {
 }
 
 .mud-table .mud-table-body .mud-table-row {
-    height: 32px;
+    height: var(--clay-grid-row-height);
 }
 
 .mud-table .mud-table-body .mud-table-cell {
@@ -1971,8 +1983,8 @@ body {
 }
 
 .clay-select-button {
-    flex: 0 0 32px;
-    width: 32px;
+    flex: 0 0 var(--clay-select-button-width);
+    width: var(--clay-select-button-width);
     padding: 0;
     color: var(--mud-palette-primary);
     background: var(--mud-palette-surface);
@@ -2001,7 +2013,7 @@ body {
 
 .clay-select-popup {
     position: absolute;
-    top: 36px;
+    top: calc(var(--clay-control-height) + 2px);
     left: 0;
     right: 0;
     z-index: var(--mud-zindex-popover);
@@ -2618,6 +2630,25 @@ body {
 
 .clay-grid-error .mud-alert-icon {
     color: var(--mud-palette-warning) !important;
+}
+
+.clay-preference-menu-item {
+    min-height: 28px !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+}
+
+.clay-preference-menu-item .mud-menu-item-text {
+    display: flex;
+    align-items: center;
+}
+
+.clay-preference-menu-item .mud-icon-root {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    vertical-align: middle;
+    line-height: 1 !important;
 }
 
 .clay-theme-swatch {

@@ -13,7 +13,7 @@ namespace Clayzor.Lib.Web.Controls.Themes;
 public sealed class InventoryThemePreferenceStore(
     Func<Task<ClaimsPrincipal>> getUser,
     ClayAppSettings settings,
-    DbManager? sourceDb = null) : IClayThemePreferenceStore, IDisposable
+    DbManager? sourceDb = null) : IClayThemePreferenceStore, IClayDensityPreferenceStore, IDisposable
 {
     private DbManager? _db;
     private string? _principal;
@@ -33,6 +33,19 @@ public sealed class InventoryThemePreferenceStore(
             throw new ArgumentException("Неверное значение темы оформления.", nameof(value));
 
         await ClayThemeSettingsData.SaveAsync(await GetTrustedDbAsync(cancellationToken), value, cancellationToken);
+    }
+
+    /// <summary>Загружает плотность текущего проверенного сотрудника.</summary>
+    async Task<string?> IClayDensityPreferenceStore.LoadAsync(CancellationToken cancellationToken) =>
+        await ClayThemeSettingsData.LoadDensityAsync(await GetTrustedDbAsync(cancellationToken), cancellationToken);
+
+    /// <summary>Сохраняет плотность текущего проверенного сотрудника.</summary>
+    async Task IClayDensityPreferenceStore.SaveAsync(string value, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(value, ClayDensityCatalog.Parse(value).Serialize(), StringComparison.Ordinal))
+            throw new ArgumentException("Неверное значение плотности интерфейса.", nameof(value));
+
+        await ClayThemeSettingsData.SaveDensityAsync(await GetTrustedDbAsync(cancellationToken), value, cancellationToken);
     }
 
     private async Task<DbManager> GetTrustedDbAsync(CancellationToken cancellationToken)

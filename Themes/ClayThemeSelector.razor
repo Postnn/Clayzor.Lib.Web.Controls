@@ -8,7 +8,8 @@
     {
         <MudMenuItem OnClick="@(() => SelectAsync(preference))"
                      aria-current="@(preference == ThemeState.Preference ? "true" : null)"
-                     data-clay-theme-option="@preference.Serialize()">
+                     data-clay-theme-option="@preference.Serialize()"
+                     Class="clay-preference-menu-item">
             <span aria-hidden="true" class="clay-theme-swatch" data-clay-theme-swatch="@preference.Serialize()"></span>
             @preference.Label()
             @if (preference == ThemeState.Preference)

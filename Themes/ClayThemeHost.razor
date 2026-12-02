@@ -1,24 +1,35 @@
 @implements IDisposable
 @inject ClayThemeState ThemeState
+@inject ClayDensityState DensityState
+@inject IJSRuntime JS
 
 <ClayThemeTokenProvider Theme="_theme"
                         Preference="_preference"
                         IsDarkMode="@(_preference == ClayThemePreference.ClassicDark)"
                         ObserveSystemDarkModeChange="false" />
 <template data-clay-theme="@_preference.Serialize()"></template>
+<template data-clay-density="@_density.Serialize()"></template>
 
 @code {
     private ClayThemePreference _preference;
+    private ClayDensityPreference _density;
     private MudTheme _theme = ClayTheme.Create();
 
     protected override void OnInitialized()
     {
         UpdateTheme();
         ThemeState.Changed += OnThemeChanged;
+        DensityState.Changed += OnDensityChanged;
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) =>
-        firstRender ? ThemeState.InitializeAsync() : Task.CompletedTask;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        await ApplyDensityAsync();
+        await Task.WhenAll(ThemeState.InitializeAsync(), DensityState.InitializeAsync());
+    }
 
     private void OnThemeChanged() => _ = InvokeAsync(() =>
     {
@@ -29,11 +40,31 @@
         StateHasChanged();
     });
 
+    private void OnDensityChanged() => _ = InvokeAsync(async () =>
+    {
+        if (_density == DensityState.Preference)
+            return;
+
+        _density = DensityState.Preference;
+        await ApplyDensityAsync();
+        StateHasChanged();
+    });
+
     private void UpdateTheme()
     {
         _preference = ThemeState.Preference;
+        _density = DensityState.Preference;
         _theme = ClayTheme.Create(_preference);
     }
 
-    public void Dispose() => ThemeState.Changed -= OnThemeChanged;
+    private async Task ApplyDensityAsync()
+    {
+        await JS.InvokeVoidAsync("clayDensity.apply", _density.Serialize());
+    }
+
+    public void Dispose()
+    {
+        ThemeState.Changed -= OnThemeChanged;
+        DensityState.Changed -= OnDensityChanged;
+    }
 }

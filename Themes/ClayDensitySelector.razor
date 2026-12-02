@@ -1,0 +1,47 @@
+@implements IDisposable
+@inject ClayDensityState DensityState
+@inject ISnackbar Snackbar
+
+<MudMenu Size="Size.Small" Icon="@Icons.Material.Outlined.FormatLineSpacing"
+         AriaLabel="Плотность интерфейса" title="@Title" Class="inventory-density-toggle">
+    @foreach (var preference in ClayDensityCatalog.Available)
+    {
+        <MudMenuItem OnClick="@(() => SelectAsync(preference))"
+                     aria-current="@(preference == DensityState.Preference ? "true" : null)"
+                     data-clay-density-option="@preference.Serialize()"
+                     Class="clay-preference-menu-item">
+            @preference.Label()
+            @if (preference == DensityState.Preference)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="ml-2" />
+            }
+        </MudMenuItem>
+    }
+    @if (DensityState.SaveFailed)
+    {
+        <MudMenuItem OnClick="@(() => SelectAsync(DensityState.Preference))">Повторить сохранение плотности</MudMenuItem>
+    }
+    else if (DensityState.LoadFailed)
+    {
+        <MudMenuItem Disabled="true">Не удалось загрузить сохранённую плотность</MudMenuItem>
+    }
+</MudMenu>
+
+@code {
+    private string Title => DensityState.SaveFailed
+        ? "Плотность не сохранена"
+        : $"Плотность интерфейса: {DensityState.Preference.Label()}";
+
+    protected override void OnInitialized() => DensityState.Changed += OnDensityChanged;
+
+    private void OnDensityChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task SelectAsync(ClayDensityPreference preference)
+    {
+        await DensityState.SelectAsync(preference);
+        if (DensityState.SaveFailed && DensityState.Preference == preference)
+            Snackbar.Add("Плотность применена к этому окну. Сохранить выбор не удалось.", Severity.Warning);
+    }
+
+    public void Dispose() => DensityState.Changed -= OnDensityChanged;
+}
