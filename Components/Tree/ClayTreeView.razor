@@ -5,7 +5,7 @@
 <CascadingValue Value="(IClayTreeView)this" IsFixed="true">
     <div class="clay-tree @Options.Class" style="@Options.Style">
         @* ── Панель фильтра ────────────────────────────────────────────── *@
-        @if (BuildFilterColumns().Count > 0)
+        @if (Options.ShowFilterToolbar && BuildFilterColumns().Count > 0)
         {
             <div class="clay-tree-toolbar">
                 <div class="clay-tree-toolbar-row">

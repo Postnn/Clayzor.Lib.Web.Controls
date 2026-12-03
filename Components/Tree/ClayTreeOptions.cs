@@ -121,6 +121,9 @@ public sealed class ClayTreeOptions
     /// </summary>
     public IReadOnlyDictionary<string, object?> FilterDefaults { get; set; } = new Dictionary<string, object?>();
 
+    /// <summary>Показывать встроенную панель фильтра дерева. Отключается при размещении кнопки в общей панели страницы.</summary>
+    public bool ShowFilterToolbar { get; set; } = true;
+
     /// <summary>
     /// Явный список колонок дерева, доступных для фильтрации.
     /// Если не задан или после исключений пуст — кнопка фильтра не показывается.

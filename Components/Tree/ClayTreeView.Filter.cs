@@ -92,6 +92,15 @@ public partial class ClayTreeView
     /// Результат заменяет <see cref="_filterRoot"/> и (в TF_E) перезагружает данные по фильтру.
     /// На этом шаге — просто перезагружает дерево в обычном режиме.
     /// </summary>
+    /// <summary>Признак активного фильтра для внешней кнопки очистки.</summary>
+    public bool HasActiveFilter => IsFilterActive;
+
+    /// <summary>Открывает диалог фильтра из панели страницы вместо встроенной панели дерева.</summary>
+    public Task OpenFilterDialogAsync() => OpenTreeFilterDialogAsync();
+
+    /// <summary>Очищает фильтр через панель страницы.</summary>
+    public Task ClearFilterAsync() => ClearTreeFilterAsync();
+
     private async Task OpenTreeFilterDialogAsync()
     {
         var cols = BuildFilterColumns();

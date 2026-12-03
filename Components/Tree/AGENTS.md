@@ -17,6 +17,11 @@
 - TA5 — `StableHash` (FNV-1a, детерминирован между запусками) вместо `GetHashCode`; `BuildParamNames`: усечение префикса под varchar(20), суффиксы хеша и `_s` всегда сохраняются; миграция старых записей не нужна.
 - TA7 — `Dispose`: try/catch на JS-исключения; `BuildFilterColumns`: кэш через `??=`; `ResolveDb`: синхронизация `_resolvedCsName`.
 
+## Плотность и панель фильтра
+
+- Compact-размеры задаются общими токенами: `--clay-tree-node-height=22px`, `--clay-tree-toggle-size=18px`, `--clay-tree-indent=7px`, `--clay-tree-row-padding=4px`, `--clay-tree-toolbar-gap=2px`. Comfortable использует 32/22/11/8/6 px. Иконка раскрытия и меню узла ограничиваются тем же размером слота, чтобы не растягивать строку.
+- `ClayTreeOptions.ShowFilterToolbar` по умолчанию `true`. Если страница имеет общую панель действий, её можно отключить и разместить фильтр снаружи через `ClayTreeView.OpenFilterDialogAsync()` / `ClearFilterAsync()`; `HasActiveFilter` управляет кнопкой очистки. В `TerritorialEntitySearch` фильтр стоит первым перед Add/Refresh, встроенная панель отключена.
+
 ## Аксиома имён колонок по умолчанию
 
 `LeftColumn = "L"`, `RightColumn = "R"`, `ParentColumn = "Parent"`.
