@@ -2,6 +2,7 @@
 @inject ClayThemeState ThemeState
 @inject ClayDensityState DensityState
 @inject IJSRuntime JS
+@inject PersistentComponentState ApplicationState
 
 <ClayThemeTokenProvider Theme="_theme"
                         Preference="_preference"
@@ -11,24 +12,35 @@
 <template data-clay-density="@_density.Serialize()"></template>
 
 @code {
+    private const string ThemeKey = "inventory.theme";
+    private const string DensityKey = "inventory.density";
     private ClayThemePreference _preference;
     private ClayDensityPreference _density;
     private MudTheme _theme = ClayTheme.Create();
 
     protected override void OnInitialized()
     {
+        if (ApplicationState.TryTakeFromJson<string>(ThemeKey, out var theme))
+            ThemeState.RestorePersisted(theme);
+        if (ApplicationState.TryTakeFromJson<string>(DensityKey, out var density))
+            DensityState.RestorePersisted(density);
+
         UpdateTheme();
         ThemeState.Changed += OnThemeChanged;
         DensityState.Changed += OnDensityChanged;
     }
 
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.WhenAll(ThemeState.InitializeAsync(), DensityState.InitializeAsync());
+        ApplicationState.RegisterOnPersisting(PersistPreferences);
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
-            return;
-
-        await ApplyDensityAsync();
-        await Task.WhenAll(ThemeState.InitializeAsync(), DensityState.InitializeAsync());
+        if (firstRender)
+            await ApplyDensityAsync();
     }
 
     private void OnThemeChanged() => _ = InvokeAsync(() =>
@@ -60,6 +72,13 @@
     private async Task ApplyDensityAsync()
     {
         await JS.InvokeVoidAsync("clayDensity.apply", _density.Serialize());
+    }
+
+    private Task PersistPreferences()
+    {
+        ApplicationState.PersistAsJson(ThemeKey, ThemeState.Preference.Serialize());
+        ApplicationState.PersistAsJson(DensityKey, DensityState.Preference.Serialize());
+        return Task.CompletedTask;
     }
 
     public void Dispose()

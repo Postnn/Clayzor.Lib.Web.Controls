@@ -1,7 +1,7 @@
 @typeparam TValue
 @namespace Clayzor.Lib.Web.Controls.Components.Form
 
-<MudRadioGroup T="TValue" Value="@Value" ValueChanged="@ValueChanged" Class="@_opt.Class">
+<MudRadioGroup T="TValue" Value="@Value" ValueChanged="@ValueChanged" Class="@($"clay-radio-group {_opt.Class}")">
     @if (Items is not null)
     {
         @foreach (var item in Items)

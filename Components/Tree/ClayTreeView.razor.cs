@@ -1,5 +1,6 @@
 using Clayzor.Lib.DALC;
 using Clayzor.Lib.Entities.Tree;
+using Clayzor.Lib.Web.Controls.Components.Form;
 using Clayzor.Lib.Web.Controls.Components.Tree.DataSources;
 using Clayzor.Lib.Web.Controls.Components.Tree.Models;
 using Clayzor.Lib.Web.Controls.Components.Tree.State;
@@ -17,6 +18,8 @@ namespace Clayzor.Lib.Web.Controls.Components.Tree;
 public partial class ClayTreeView : ComponentBase, IClayTreeView, IDisposable
 {
     // ── Parameters ───────────────────────────────────────────────────────────────
+
+    [CascadingParameter] private ClayFormBusyScope? FormBusyScope { get; set; }
 
     /// <summary>
     /// Настройки дерева. Обязателен — без <see cref="ClayTreeOptions.TreeId"/>

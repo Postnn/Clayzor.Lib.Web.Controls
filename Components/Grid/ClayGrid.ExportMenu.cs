@@ -26,6 +26,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <param name="work">Тело операции.</param>
     private async Task RunBusyAsync(string label, Func<Task> work)
     {
+        using var formOperation = FormBusyScope?.BeginOperation(label);
         _busyLabel   = label;
         _isExporting = true;
         StateHasChanged();

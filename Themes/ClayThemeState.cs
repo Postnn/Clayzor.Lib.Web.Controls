@@ -42,6 +42,19 @@ public sealed class ClayThemeState(
     /// <summary>Однократно загружает сохранённую тему для текущего circuit.</summary>
     public Task InitializeAsync() => _initialization ??= LoadAsync();
 
+    /// <summary>Восстанавливает тему из prerender без повторного чтения хранилища.</summary>
+    /// <param name="value">Сериализованная тема, сохранённая PersistentComponentState.</param>
+    public void RestorePersisted(string? value)
+    {
+        if (_disposed || _revision != 0)
+            return;
+        Preference = ClayThemeCatalog.Parse(value);
+        _saved = Preference;
+        LoadFailed = false;
+        _initialization = Task.CompletedTask;
+        Changed?.Invoke();
+    }
+
     /// <summary>Применяет выбранную тему и сохраняет её без отката более позднего выбора.</summary>
     /// <param name="preference">Новое сочетание темы и режима.</param>
     public async Task SelectAsync(ClayThemePreference preference)

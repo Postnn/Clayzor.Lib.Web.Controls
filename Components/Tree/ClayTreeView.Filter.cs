@@ -39,8 +39,8 @@ public partial class ClayTreeView
     /// <inheritdoc/>
     bool IClayTreeView.MarksVisible => IsFilterActive && !_isDefaultOnly;
 
-    /// <summary>Количество активных условий — для бейджа на кнопке.</summary>
-    private int ActiveFilterCount => ClayFilterDescriptionBuilder.CountActiveLeaves(_filterRoot);
+    /// <summary>Количество активных условий — для бейджа встроенной или внешней кнопки.</summary>
+    public int ActiveFilterCount => ClayFilterDescriptionBuilder.CountActiveLeaves(_filterRoot);
 
     /// <summary>Число совпадений фильтра (нод с IsMatch=true).</summary>
     private int _filterMatchCount;
@@ -81,8 +81,8 @@ public partial class ClayTreeView
 
     // ── Tooltip ──────────────────────────────────────────────────────────────────
 
-    /// <summary>Текстовое представление фильтра для tooltip кнопки.</summary>
-    private string? FilterTooltip => ClayFilterDescriptionBuilder.BuildText(
+    /// <summary>Текстовое представление фильтра для tooltip встроенной или внешней кнопки.</summary>
+    public string? FilterTooltip => ClayFilterDescriptionBuilder.BuildText(
         _filterRoot, GetFilterColumnDisplayName);
 
     // ── Open dialog ──────────────────────────────────────────────────────────────

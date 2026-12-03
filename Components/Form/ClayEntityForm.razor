@@ -1,6 +1,8 @@
 @using Clayzor.Lib.Web.Controls.Components.Presence
+@implements IDisposable
 
 <CascadingValue Value="_presence" IsFixed="true">
+<CascadingValue Value="_busyScope" IsFixed="true">
     <div class="clay-entity-form-layout">
         <MudPaper Class="@($"clay-entity-form {_opt.Class}")"
                   MaxWidth="@_opt.MaxWidth"
@@ -19,11 +21,19 @@
                 @Footer
             </MudPaper>
         }
+        <MudOverlay Visible="@(Loading || _busyScope.IsVisible)" Absolute="true" DarkBackground="true">
+            <div class="clay-busy">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+                <span>@(Loading ? LoadingText : _busyScope.Label ?? LoadingText)</span>
+            </div>
+        </MudOverlay>
     </div>
+</CascadingValue>
 </CascadingValue>
 
 @code {
     private readonly ClayPresenceFormContext _presence = new();
+    private readonly ClayFormBusyScope _busyScope = new();
     private ClayEntityFormOptions _opt = new();
 
     [CascadingParameter(Name = "EntityFormActions")] private RenderFragment? EntityFormActions { get; set; }
@@ -40,6 +50,27 @@
     /// <summary>Настройки ширины и оформления формы.</summary>
     [Parameter] public ClayEntityFormOptions? Options { get; set; }
 
+    /// <summary>Показывает общий индикатор во время загрузки или сохранения самой формы.</summary>
+    [Parameter] public bool Loading { get; set; }
+
+    /// <summary>Подпись общего индикатора загрузки.</summary>
+    [Parameter] public string LoadingText { get; set; } = "Загрузка…";
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        _busyScope.Changed += OnBusyChanged;
+    }
+
     /// <inheritdoc />
     protected override void OnParametersSet() => _opt = Options ?? new ClayEntityFormOptions();
+
+    /// <summary>Отписывается от дочерних операций и освобождает таймер индикатора.</summary>
+    public void Dispose()
+    {
+        _busyScope.Changed -= OnBusyChanged;
+        _busyScope.Dispose();
+    }
+
+    private void OnBusyChanged() => _ = InvokeAsync(StateHasChanged);
 }

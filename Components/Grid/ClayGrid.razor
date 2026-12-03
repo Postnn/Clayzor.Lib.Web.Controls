@@ -629,7 +629,7 @@
         </div>
     }
     }
-    <MudOverlay Visible="@_isExporting" Absolute="true" DarkBackground="true">
+    <MudOverlay Visible="@(_isExporting && FormBusyScope is null)" Absolute="true" DarkBackground="true">
         <div class="clay-busy">
             <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
             <span>@_busyLabel</span>

@@ -63,6 +63,7 @@ Production component не содержит test-only counters.
 **Async drain:** `RunBusyAsync` содержит `await Task.Yield()` — хвост lifecycle
 (COUNT/paged/save) выполняется после возврата `Render()`. Тест ждёт дренаж
 через `WaitForState(() => _globalQueue.Count == 0)`.
+Внутри `ClayEntityForm` операция регистрируется в каскадном `ClayFormBusyScope` и использует общий overlay формы; без scope сохраняется локальный overlay грида.
 
 **Fake DB:** `ScriptedCommand` извлекает `ScriptEntry` лениво (при Execute,
 не при CreateDbCommand) — созданные-но-невыполненные команды не сбивают очередь.

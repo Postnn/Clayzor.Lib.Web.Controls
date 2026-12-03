@@ -15,10 +15,11 @@ public partial class ClayTreeView
     /// <summary>Подпись под индикатором загрузки.</summary>
     private string? _busyLabel;
 
-    /// <summary>Выполняет операцию под оверлеем .clay-busy; при восстановлении пути не сбрасывает внешний оверлей.</summary>
-    private async Task RunBusyAsync(string label, Func<Task> work)
+    /// <summary>Выполняет операцию с общей либо локальной индикацией; локальная загрузка узла не блокирует форму.</summary>
+    private async Task RunBusyAsync(string label, Func<Task> work, bool localOnly = false)
     {
         var showOverlay = Options.ShowBusyOverlay && !_isRestoring;
+        using var formOperation = showOverlay && !localOnly ? FormBusyScope?.BeginOperation(label) : null;
         if (showOverlay)
         {
             _busyLabel = label;
@@ -102,7 +103,7 @@ public partial class ClayTreeView
                     node.LoadedAllChildren = !result.HasMore;
                     node.LastChildCursor = result.NextCursor;
                 }
-            });
+            }, localOnly: true);
         }
         finally
         {
@@ -141,7 +142,7 @@ public partial class ClayTreeView
                     node.LoadedAllChildren = !result.HasMore;
                     node.LastChildCursor = result.NextCursor;
                 }
-            });
+            }, localOnly: true);
         }
         finally
         {

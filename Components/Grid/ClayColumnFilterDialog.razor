@@ -2,7 +2,7 @@
 @using Clayzor.Lib.Web.Controls.Components.Filter
 @inject IJSRuntime JS
 
-<MudDialog>
+<MudDialog Class="clay-filter-dialog">
     <TitleContent>
         <MudText Typo="Typo.h6" Style="display:flex;align-items:center;gap:8px">
             <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" />
@@ -10,7 +10,7 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <div @onkeydown="OnKeyDown" style="display:flex;flex-direction:column;gap:12px">
+        <div class="clay-column-filter-fields" @onkeydown="OnKeyDown">
             <MudText Typo="Typo.body2">
                 Показать только те строки, значения которых:
             </MudText>

@@ -1,4 +1,5 @@
 using Clayzor.Lib.Entities;
+using Clayzor.Lib.Web.Controls.Components.Form;
 using Clayzor.Lib.Web.Controls.Components.Grid.Dynamic;
 using Clayzor.Lib.Web.Settings;
 using Microsoft.AspNetCore.Components;
@@ -110,6 +111,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
     private bool _searchVisible => !_opt.Dynamic || _quickSearchEffective.Count > 0;
 
     // ── Parameters ───────────────────────────────────────────────────────────────
+    [CascadingParameter] private ClayFormBusyScope? FormBusyScope { get; set; }
+
     /// <summary>
     /// Настройки грида. Если задан — устаревшие параметры тега
     /// (<see cref="SelectSql"/>, <see cref="Title"/> и остальные конфигурационные) игнорируются

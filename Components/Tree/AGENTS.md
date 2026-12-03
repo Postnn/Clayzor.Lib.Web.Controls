@@ -20,7 +20,7 @@
 ## Плотность и панель фильтра
 
 - Compact-размеры задаются общими токенами: `--clay-tree-node-height=22px`, `--clay-tree-toggle-size=18px`, `--clay-tree-indent=7px`, `--clay-tree-row-padding=4px`, `--clay-tree-toolbar-gap=2px`. Comfortable использует 32/22/11/8/6 px. Иконка раскрытия и меню узла ограничиваются тем же размером слота, чтобы не растягивать строку.
-- `ClayTreeOptions.ShowFilterToolbar` по умолчанию `true`. Если страница имеет общую панель действий, её можно отключить и разместить фильтр снаружи через `ClayTreeView.OpenFilterDialogAsync()` / `ClearFilterAsync()`; `HasActiveFilter` управляет кнопкой очистки. В `TerritorialEntitySearch` фильтр стоит первым перед Add/Refresh, встроенная панель отключена.
+- `ClayTreeOptions.ShowFilterToolbar` по умолчанию `true`. Если страница имеет общую панель действий, её можно отключить и разместить фильтр снаружи через `ClayTreeView.OpenFilterDialogAsync()` / `ClearFilterAsync()`; `HasActiveFilter` управляет кнопкой очистки, `ActiveFilterCount` — бейджем, `FilterTooltip` — текстовым описанием фильтра. В `TerritorialEntitySearch` фильтр стоит первым перед Add/Refresh, встроенная панель отключена, бейдж и tooltip сохранены. Внешняя панель использует `clay-tree-external-toolbar`; в Compact её кнопки 18 px, глифы 16 px, бейдж активного фильтра 14 px со шрифтом 9 px, tooltip использует общий `--clay-font-size`.
 
 ## Аксиома имён колонок по умолчанию
 
@@ -70,7 +70,7 @@
 - CTF2 — уровень узла от родителя: `Level = row.Level ?? ((parent?.Level + 1) ?? 0)` в `ClaySqlTreeDataSource.MapRow` (без колонки все узлы рисовались плоскими).
 - CTF3 — сброс `_expanded` в `LoadRootsAsync`: `_expanded.Clear()` вместе с `_roots`/`_byId` (кнопка «Обновить» рассинхронизировала счётчик раскрытых).
 - CTF4 — устойчивость ключей: `ToKey` нормализует `DBNull` → `""`, `ToggleAsync` берёт ключ из `node.Id` вместо пересчёта. 4 теста. Оркестратор: `promts/_done/CTF/CTF0_README_fixes.md`.
-- CTF5 — per-node индикатор загрузки: установка `IsLoading` в `EnsureChildrenLoadedAsync`, трёхветочный рендер в `ClayTreeNodeView.razor` (спиннер на месте шеврона), опциональный `ShowBusyOverlay` (выключен на `/tree-test`).
+- CTF5 — per-node индикатор загрузки: установка `IsLoading` в `EnsureChildrenLoadedAsync`, трёхветочный рендер в `ClayTreeNodeView.razor` (спиннер на месте шеврона), опциональный `ShowBusyOverlay` (выключен на `/tree-test`). Внутри `ClayEntityForm` блокирующие операции используют общий `ClayFormBusyScope`; ленивое раскрытие и догрузка узла остаются локальными и не блокируют форму.
 - CTF6 — направляющие линии иерархии: `ShowLines` в `ClayTreeOptions`, двухрежимный рендер (плоский/вложенный), CSS-псевдоэлементы для вертикалей/усов, маска обрыва у последнего ребёнка. Попутно: `ConnectionStringName` для подключения к другой БД. Оркестратор: `promts/_done/CTF/CTF0_README_fixes.md`.
 
 ## Выполненные шаги кейсет-пагинации (CTP1–CTP2)

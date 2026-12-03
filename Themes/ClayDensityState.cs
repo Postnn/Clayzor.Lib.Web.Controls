@@ -40,6 +40,19 @@ public sealed class ClayDensityState(
     /// <summary>Однократно загружает сохранённую плотность для текущего circuit.</summary>
     public Task InitializeAsync() => _initialization ??= LoadAsync();
 
+    /// <summary>Восстанавливает плотность из prerender без повторного чтения хранилища.</summary>
+    /// <param name="value">Сериализованная плотность, сохранённая PersistentComponentState.</param>
+    public void RestorePersisted(string? value)
+    {
+        if (_disposed || _revision != 0)
+            return;
+        Preference = value is null ? defaultDensity : ClayDensityCatalog.Parse(value);
+        _saved = Preference;
+        LoadFailed = false;
+        _initialization = Task.CompletedTask;
+        Changed?.Invoke();
+    }
+
     /// <summary>Применяет выбранную плотность и сохраняет её без отката более позднего выбора.</summary>
     public async Task SelectAsync(ClayDensityPreference preference)
     {

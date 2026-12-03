@@ -43,6 +43,16 @@
     --clay-control-height: 32px;
     --clay-grid-row-height: 32px;
     --clay-grid-header-height: 32px;
+    --clay-grid-cell-padding-x: 16px;
+    --clay-grid-cell-last-padding-right: 24px;
+    --clay-grid-cell-padding-y: 2px;
+    --clay-grid-action-size: 24px;
+    --clay-grid-action-icon-size: 20px;
+    --clay-grid-action-padding: 2px;
+    --clay-form-row-gap: 6px;
+    --clay-form-fieldset-padding: 8px 0 12px;
+    --clay-form-toolbar-height: 43px;
+    --clay-form-toolbar-margin: 12px;
     --clay-select-button-width: 32px;
     --clay-tree-node-height: 32px;
     --clay-tree-toggle-size: 22px;
@@ -60,6 +70,16 @@
     --clay-control-height: 24px;
     --clay-grid-row-height: 22px;
     --clay-grid-header-height: 25px;
+    --clay-grid-cell-padding-x: 6px;
+    --clay-grid-cell-last-padding-right: 6px;
+    --clay-grid-cell-padding-y: 0;
+    --clay-grid-action-size: 18px;
+    --clay-grid-action-icon-size: 16px;
+    --clay-grid-action-padding: 1px;
+    --clay-form-row-gap: 4px;
+    --clay-form-fieldset-padding: 4px 0 6px;
+    --clay-form-toolbar-height: 32px;
+    --clay-form-toolbar-margin: 6px;
     --clay-select-button-width: 24px;
     --clay-tree-node-height: 22px;
     --clay-tree-toggle-size: 18px;
@@ -217,6 +237,10 @@ body {
     border-radius: var(--clay-radius) !important;
 }
 
+.mud-tooltip {
+    font-size: var(--clay-font-size);
+}
+
 .mud-button-filled.mud-button-filled-primary {
     background-color: var(--lh-navy) !important;
     transition: background-color 0.15s ease;
@@ -252,8 +276,8 @@ body {
 }
 
 .mud-table .mud-table-head .mud-table-cell {
-    padding-top: 2px !important;
-    padding-bottom: 2px !important;
+    padding-top: var(--clay-grid-cell-padding-y) !important;
+    padding-bottom: var(--clay-grid-cell-padding-y) !important;
     background-color: var(--mud-palette-background-gray) !important;
     color: var(--clay-navy) !important;
     font-weight: 700;
@@ -268,8 +292,8 @@ body {
 }
 
 .mud-table .mud-table-body .mud-table-cell {
-    padding-top: 2px !important;
-    padding-bottom: 2px !important;
+    padding-top: var(--clay-grid-cell-padding-y) !important;
+    padding-bottom: var(--clay-grid-cell-padding-y) !important;
 }
 
 .mud-table .mud-table-body .mud-table-row:hover {
@@ -962,11 +986,14 @@ body {
 
 /* ── ClayGrid cell borders ── */
 .mud-table-cell {
+    padding-left: var(--clay-grid-cell-padding-x) !important;
+    padding-right: var(--clay-grid-cell-padding-x) !important;
     border-bottom: 1px solid var(--lh-grey-light) !important;
     border-right: 1px solid var(--lh-grey-light) !important;
 }
 
 .mud-table-cell:last-child {
+    padding-right: var(--clay-grid-cell-last-padding-right) !important;
     border-right: none;
 }
 
@@ -1613,6 +1640,12 @@ body {
 }
 
 /* ── Filter common ── */
+.clay-column-filter-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
 .clay-filter-group {
     display: flex;
     flex-direction: column;
@@ -2156,6 +2189,7 @@ body {
 }
 
 .clay-entity-form-layout {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: calc(100vh - 16px);
@@ -2183,7 +2217,7 @@ body {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    margin: 0 0 12px;
+    margin: 0 0 var(--clay-form-toolbar-margin);
     background: var(--mud-palette-background-gray);
     border-bottom: 1px solid var(--mud-palette-lines-default);
 }
@@ -2203,7 +2237,7 @@ body {
 
 .clay-form-toolbar {
     flex: 0 0 auto;
-    margin: 0 0 12px;
+    margin: 0 0 var(--clay-form-toolbar-margin);
     padding: 0 12px;
     border-bottom: 2px solid var(--clay-gold);
     background: var(--mud-palette-background-gray);
@@ -2213,7 +2247,7 @@ body {
     flex-wrap: wrap;
     gap: 8px;
     height: auto;
-    min-height: 43px;
+    min-height: var(--clay-form-toolbar-height);
     padding: 0 0 4px;
     background: transparent;
 }
@@ -2250,6 +2284,10 @@ body {
     box-shadow: none;
 }
 
+.clay-entity-form-footer:not(:has(.clay-changed-label, .clay-presence-indicator)) {
+    display: none;
+}
+
 .clay-grid-hide-header .mud-table-head {
     display: none;
 }
@@ -2269,8 +2307,8 @@ body {
     text-align: left !important;
 }
 
-.clay-grid-service-header,
-.clay-grid-service-cell {
+.mud-table .clay-grid-service-header,
+.mud-table .clay-grid-service-cell {
     padding-left: 4px !important;
     padding-right: 4px !important;
     text-align: center;
@@ -2286,11 +2324,18 @@ body {
 
 .clay-grid-service-cell .mud-icon-button,
 .clay-grid-service-add.mud-icon-button {
-    width: 24px;
-    height: 24px;
+    width: var(--clay-grid-action-size);
+    height: var(--clay-grid-action-size);
     margin: 0;
-    padding: 2px;
+    padding: var(--clay-grid-action-padding);
     vertical-align: middle;
+}
+
+.clay-grid-service-cell .mud-icon-button .mud-svg-icon,
+.clay-grid-service-add.mud-icon-button .mud-svg-icon {
+    width: var(--clay-grid-action-icon-size);
+    height: var(--clay-grid-action-icon-size);
+    font-size: var(--clay-grid-action-icon-size);
 }
 
 .clay-grid-service-add.mud-icon-button {
@@ -2694,6 +2739,159 @@ body {
 .clay-theme-swatch[data-clay-theme-swatch="legacy:light"] { --clay-swatch: var(--clay-swatch-legacy); }
 .clay-theme-swatch[data-clay-theme-swatch="corporate:light"] { --clay-swatch: var(--clay-swatch-corporate); }
 .clay-theme-swatch[data-clay-theme-swatch="modern:light"] { --clay-swatch: var(--clay-swatch-modern); }
+
+:root[data-density="compact"] {
+    .clay-grid--compact-layout .clay-grid-toolbar {
+        margin-bottom: 4px !important;
+    }
+
+    .clay-grid--compact-layout .clay-grid-toolbar .mud-typography-h5 {
+        font-size: var(--clay-font-size);
+        line-height: 16px;
+    }
+
+    .clay-grid--compact-layout .clay-grid-paginator,
+    .clay-grid--compact-layout .clay-grid-paginator .mud-input {
+        height: 24px;
+        min-height: 24px;
+    }
+
+    .clay-grid--compact-layout .clay-grid-paginator {
+        margin-top: 2px !important;
+    }
+
+    .clay-grid--compact-layout .clay-grid-paginator .mud-icon-button {
+        width: 24px;
+        height: 24px;
+        padding: 3px;
+    }
+
+    .clay-form-toolbar-bar {
+        padding-bottom: 2px;
+    }
+
+    .clay-form-toolbar-button {
+        height: var(--clay-control-height);
+        min-height: var(--clay-control-height);
+        padding-top: 2px;
+        padding-bottom: 2px;
+    }
+
+    .clay-form-toolbar-button .mud-svg-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+
+    .clay-radio-group .mud-radio {
+        height: 22px;
+        min-height: 22px;
+    }
+
+    .clay-radio-group .mud-radio-input {
+        width: 22px;
+        height: 22px;
+    }
+
+    .clay-radio-group .mud-radio .mud-svg-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+
+    .clay-radio-group .mud-radio .mud-typography {
+        line-height: 16px;
+    }
+
+    :is(.clay-tree-toolbar, .clay-tree-external-toolbar) .mud-icon-button {
+        width: 18px;
+        height: 18px;
+        padding: 1px;
+    }
+
+    :is(.clay-tree-toolbar, .clay-tree-external-toolbar) .mud-icon-button .mud-svg-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+
+    .clay-entity-form-footer {
+        padding: 2px 8px;
+    }
+
+    .clay-changed {
+        min-height: 18px;
+    }
+
+    :is(.clay-entity-form .mud-typography-h5, .clay-entity-form .mud-typography-h6, .clay-page-title) {
+        font-size: 12px;
+        line-height: 18px;
+    }
+
+    .filter-tray {
+        min-height: 28px;
+        padding: 2px 6px;
+    }
+
+    .filter-tray-hint {
+        line-height: 22px;
+    }
+
+    .filter-chip {
+        min-height: 20px;
+        padding: 0 2px 0 6px;
+    }
+
+    .mud-dialog .mud-dialog-title {
+        padding: 6px 12px;
+    }
+
+    .mud-dialog .mud-dialog-title .mud-typography-h6 {
+        font-size: 12px;
+        line-height: 18px;
+    }
+
+    .clay-filter-dialog .mud-dialog-content {
+        padding: 8px 12px;
+    }
+
+    .clay-filter-dialog .mud-dialog-actions {
+        padding: 4px 12px;
+    }
+
+    .clay-filter-dialog .mud-dialog-actions .mud-button {
+        min-height: 24px;
+        padding: 2px 8px;
+    }
+
+    .clay-column-filter-fields {
+        gap: var(--clay-form-row-gap);
+    }
+
+    :is(.clay-filter-group, .clay-filter-group--root, .clay-filter-group--indented) {
+        gap: 3px;
+        padding-top: 3px;
+        padding-bottom: 3px;
+    }
+
+    .clay-filter-expression {
+        gap: 4px;
+        padding: 3px;
+    }
+
+    .clay-filter-leaf {
+        gap: 4px;
+        padding: 3px 6px;
+    }
+}
+
+:root[data-density="compact"] :is(.clay-tree-toolbar, .clay-tree-external-toolbar) .mud-badge {
+    min-width: 14px !important;
+    height: 14px !important;
+    padding: 0 3px !important;
+    font-size: 9px !important;
+    line-height: 14px !important;
+}
 
 /* The document scope includes popovers and dialogs rendered outside the page body. */
 @media screen {
