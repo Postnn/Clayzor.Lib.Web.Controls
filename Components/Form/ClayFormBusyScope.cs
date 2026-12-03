@@ -3,7 +3,7 @@ namespace Clayzor.Lib.Web.Controls.Components.Form;
 /// <summary>Объединяет блокирующие операции дочерних контролов одной формы в общий индикатор загрузки.</summary>
 public sealed class ClayFormBusyScope : IDisposable
 {
-    private static readonly TimeSpan VisibleDelay = TimeSpan.FromMilliseconds(120);
+    internal static readonly TimeSpan VisibleDelay = TimeSpan.FromMilliseconds(120);
     private readonly object _sync = new();
     private CancellationTokenSource _delayCancellation = new();
     private int _activeCount;

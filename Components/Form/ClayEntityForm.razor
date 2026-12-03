@@ -7,10 +7,13 @@
         <MudPaper Class="@($"clay-entity-form {_opt.Class}")"
                   MaxWidth="@_opt.MaxWidth"
                   Elevation="@_opt.Elevation">
-            <div class="clay-entity-form-toolbar">
-                @Toolbar
-                @EntityFormActions
-            </div>
+            @if (ToolbarVisible)
+            {
+                <div class="clay-entity-form-toolbar">
+                    @Toolbar
+                    @EntityFormActions
+                </div>
+            }
             <div class="clay-entity-form-content">
                 @ChildContent
             </div>
@@ -21,7 +24,7 @@
                 @Footer
             </MudPaper>
         }
-        <MudOverlay Visible="@(Loading || _busyScope.IsVisible)" Absolute="true" DarkBackground="true">
+        <MudOverlay Visible="@(_loadingVisible || _busyScope.IsVisible)" Absolute="true" DarkBackground="false">
             <div class="clay-busy">
                 <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
                 <span>@(Loading ? LoadingText : _busyScope.Label ?? LoadingText)</span>
@@ -35,8 +38,13 @@
     private readonly ClayPresenceFormContext _presence = new();
     private readonly ClayFormBusyScope _busyScope = new();
     private ClayEntityFormOptions _opt = new();
+    private CancellationTokenSource? _loadingDelay;
+    private bool _loadingVisible;
 
     [CascadingParameter(Name = "EntityFormActions")] private RenderFragment? EntityFormActions { get; set; }
+
+    /// <summary>Показывает всю панель команд формы, включая глобальные действия.</summary>
+    [Parameter] public bool ToolbarVisible { get; set; } = true;
 
     /// <summary>Команды формы, закреплённые над прокручиваемым содержимым.</summary>
     [Parameter] public RenderFragment? Toolbar { get; set; }
@@ -63,14 +71,54 @@
     }
 
     /// <inheritdoc />
-    protected override void OnParametersSet() => _opt = Options ?? new ClayEntityFormOptions();
+    protected override void OnParametersSet()
+    {
+        _opt = Options ?? new ClayEntityFormOptions();
+        UpdateLoadingDelay();
+    }
 
-    /// <summary>Отписывается от дочерних операций и освобождает таймер индикатора.</summary>
+    /// <summary>Отписывается от дочерних операций и освобождает таймеры индикатора.</summary>
     public void Dispose()
     {
         _busyScope.Changed -= OnBusyChanged;
         _busyScope.Dispose();
+        _loadingDelay?.Cancel();
+        _loadingDelay?.Dispose();
     }
 
     private void OnBusyChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void UpdateLoadingDelay()
+    {
+        if (Loading)
+        {
+            if (_loadingDelay is not null)
+                return;
+            _loadingDelay = new CancellationTokenSource();
+            _ = ShowLoadingAfterDelayAsync(_loadingDelay.Token);
+            return;
+        }
+
+        _loadingDelay?.Cancel();
+        _loadingDelay?.Dispose();
+        _loadingDelay = null;
+        _loadingVisible = false;
+    }
+
+    private async Task ShowLoadingAfterDelayAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(ClayFormBusyScope.VisibleDelay, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+            return;
+        _loadingVisible = true;
+        await InvokeAsync(StateHasChanged);
+    }
 }
