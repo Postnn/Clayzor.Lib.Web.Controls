@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Clayzor.Lib.Web.Settings;
 using Microsoft.JSInterop;
 
 namespace Clayzor.Lib.Web.Controls.Services;
@@ -66,10 +67,14 @@ internal sealed record ClayDraftRestoreStream(
     [property: JsonPropertyName("payload")] IJSStreamReference Payload);
 
 /// <summary>Общий DR-01 API клиентского черновика полей и его ревизий.</summary>
-public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
+public sealed class ClayDraftService(IJSRuntime js, ClayDraftSettings? settings = null) : IAsyncDisposable
 {
     private readonly Dictionary<string, ClayDraftRegistration> _registrations = new(StringComparer.Ordinal);
+    private readonly bool _enabled = settings?.Enabled ?? true;
     private string? _registrationId;
+
+    /// <summary>Признак доступности регистрации, восстановления и сохранения черновиков.</summary>
+    public bool IsEnabled => _enabled;
 
     /// <summary>Признак наличия хотя бы одной активной регистрации в текущем circuit.</summary>
     public bool HasActiveRegistration => _registrations.Count > 0;
@@ -168,6 +173,14 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
         if (rootSelector is not null && string.IsNullOrWhiteSpace(rootSelector))
             throw new ArgumentException("Draft DOM root selector is required.", nameof(rootSelector));
         var isRam = editorInstanceId.HasValue;
+        if (!_enabled)
+        {
+            var disabledId = $"disabled:{Guid.NewGuid():N}";
+            var disabledRestore = new ClayDraftRestore(disabledId, false, 0, null);
+            var disabledRegistration = new ClayDraftRegistration(this, disabledRestore, maximumRestoreBytes, isRam);
+            _registrations.Add(disabledId, disabledRegistration);
+            return disabledRegistration;
+        }
         object?[] args = editorInstanceId is { } instance
             ? [formKey, entityKey, userKey, schemaVersion, rootSelector, instance.ToString("D")]
             : rootSelector is null
@@ -246,6 +259,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     public async Task<long> SaveTypedAsync(string registrationId, string typedState, CancellationToken cancellationToken = default)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return 0;
         return await js.InvokeAsync<long>("clayDraftStore.saveTyped", cancellationToken, registrationId, typedState);
     }
 
@@ -257,6 +271,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     public async Task<long> SaveTypedScopeAsync(string registrationId, string scope, string typedState, CancellationToken cancellationToken = default)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return 0;
         return await js.InvokeAsync<long>("clayDraftStore.saveTypedScope", cancellationToken, registrationId, scope, typedState);
     }
 
@@ -268,6 +283,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     public async Task ApplyRawAsync(string registrationId, CancellationToken cancellationToken = default)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return;
         await js.InvokeVoidAsync("clayDraftStore.applyRaw", cancellationToken, registrationId);
     }
 
@@ -275,6 +291,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     public async Task<ClayDraftRawApplyResult> ApplyRawWithResultAsync(string registrationId, CancellationToken cancellationToken = default)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return new ClayDraftRawApplyResult([], []);
         return await js.InvokeAsync<ClayDraftRawApplyResult>("clayDraftStore.applyRaw", cancellationToken, registrationId);
     }
 
@@ -286,6 +303,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     {
         RequireRegistration(registrationId);
         ValidateScope(scope);
+        if (!_enabled) return new ClayDraftRawApplyResult([], []);
         return await js.InvokeAsync<ClayDraftRawApplyResult>(
             "clayDraftStore.applyRaw", cancellationToken, registrationId, scope);
     }
@@ -295,6 +313,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     {
         RequireRegistration(registrationId);
         ValidateScope(scope);
+        if (!_enabled) return Task.FromResult(new ClayDraftRawApplyResult([], []));
         return js.InvokeAsync<ClayDraftRawApplyResult>(
             "clayDraftStore.applyPendingRaw", token, notifyInput ? [registrationId, scope] : [registrationId, scope, false]).AsTask();
     }
@@ -302,6 +321,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     internal Task<ClayDraftRawApplyResult> ApplyRawSilentlyAsync(string registrationId, string scope, CancellationToken token)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return Task.FromResult(new ClayDraftRawApplyResult([], []));
         return js.InvokeAsync<ClayDraftRawApplyResult>("clayDraftStore.applyRaw", token, registrationId, scope, false).AsTask();
     }
 
@@ -311,6 +331,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return new ClayDraftRestoreReadiness(true, [], []);
         return await js.InvokeAsync<ClayDraftRestoreReadiness>(
             "clayDraftStore.getRestoreReadiness", cancellationToken, registrationId);
     }
@@ -323,6 +344,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     {
         RequireRegistration(registrationId);
         ValidateScope(scope);
+        if (!_enabled) return;
         await js.InvokeVoidAsync("clayDraftStore.reportRestoreScopeFailure", cancellationToken, registrationId, scope);
     }
 
@@ -338,6 +360,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     internal async Task<IReadOnlyList<ClayDraftRecoveryCandidate>> ListRecoveryCandidatesAsync(string registrationId, CancellationToken cancellationToken)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return [];
         return await js.InvokeAsync<ClayDraftRecoveryCandidate[]>("clayDraftStore.listRecoveryCandidates", cancellationToken, registrationId);
     }
 
@@ -345,6 +368,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     internal async Task<ClayDraftRestore?> RecoverListedDraftAsync(string registrationId, string draftId, CancellationToken cancellationToken)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return null;
         ClayDraftRestore? recovered;
         if (_registrations[registrationId].MaximumRestoreBytes is { } limit)
         {
@@ -373,6 +397,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     internal async Task<ClayDraftEditorScopeState> ReadEditorScopeAsync(string registrationId, string scope, CancellationToken cancellationToken)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return new ClayDraftEditorScopeState(0, false);
         return await js.InvokeAsync<ClayDraftEditorScopeState>("clayDraftStore.readEditorScope", cancellationToken, registrationId, scope);
     }
 
@@ -380,6 +405,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     internal async Task<ClayDraftEditorCloseState> ReadEditorCloseStateAsync(string registrationId, CancellationToken cancellationToken)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return new ClayDraftEditorCloseState(0, false, []);
         return await js.InvokeAsync<ClayDraftEditorCloseState>("clayDraftStore.readEditorCloseState", cancellationToken, registrationId);
     }
 
@@ -388,6 +414,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
         string? replacement, CancellationToken cancellationToken)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return true;
         return await js.InvokeAsync<bool>("clayDraftStore.replaceEditorScope", cancellationToken,
             registrationId, scope, expectedRevision, replacement);
     }
@@ -396,6 +423,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
         string parentState, bool close, CancellationToken cancellationToken)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return true;
         return await js.InvokeAsync<bool>("clayDraftStore.replaceNestedEditorScope", cancellationToken,
             registrationId, scope, expectedRevision, parentState, close);
     }
@@ -403,6 +431,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     public async Task<ClayDraftRebaseState> ReadRebaseStateAsync(string registrationId, string scope, CancellationToken cancellationToken)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return new ClayDraftRebaseState(0, []);
         return await js.InvokeAsync<ClayDraftRebaseState>("clayDraftStore.readRebaseState", cancellationToken, registrationId, scope);
     }
 
@@ -411,6 +440,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
         IReadOnlyList<string> discardedRaw, CancellationToken cancellationToken)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return true;
         return await js.InvokeAsync<bool>("clayDraftStore.rebaseScope", cancellationToken,
             registrationId, scope, expectedRevision, snapshotJson, discardedRaw);
     }
@@ -424,6 +454,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     public async Task<ClayDraftStorageHealth> GetHealthAsync(string registrationId, CancellationToken cancellationToken = default)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return new ClayDraftStorageHealth(true, 0, null, 0, 0);
         return await js.InvokeAsync<ClayDraftStorageHealth>("clayDraftStore.getHealth", cancellationToken, registrationId);
     }
 
@@ -448,7 +479,8 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     public async Task DiscardAsync(string registrationId, CancellationToken cancellationToken = default)
     {
         RequireRegistration(registrationId);
-        await js.InvokeVoidAsync("clayDraftStore.discard", cancellationToken, registrationId);
+        if (_enabled)
+            await js.InvokeVoidAsync("clayDraftStore.discard", cancellationToken, registrationId);
         RemoveRegistration(registrationId);
     }
 
@@ -457,7 +489,8 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
         if (!RequireRegistration(registrationId).IsRam)
             throw new InvalidOperationException("Закрытие RAM-черновика требует регистрации нового формата.");
 
-        await js.InvokeVoidAsync("clayDraftStore.closeRam", cancellationToken, registrationId);
+        if (_enabled)
+            await js.InvokeVoidAsync("clayDraftStore.closeRam", cancellationToken, registrationId);
         RemoveRegistration(registrationId);
     }
 
@@ -468,6 +501,11 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
         if (!RequireRegistration(registrationId).IsRam)
             throw new InvalidOperationException("Закрытие RAM-черновика требует регистрации нового формата.");
 
+        if (!_enabled)
+        {
+            RemoveRegistration(registrationId);
+            return true;
+        }
         var closed = await js.InvokeAsync<bool>("clayDraftStore.closeRam", cancellationToken,
             registrationId, expectedRevision);
         if (closed) RemoveRegistration(registrationId);
@@ -484,7 +522,8 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
         RequireRegistration(registrationId);
         try
         {
-            await js.InvokeVoidAsync("clayDraftStore.unregister", cancellationToken, registrationId);
+            if (_enabled)
+                await js.InvokeVoidAsync("clayDraftStore.unregister", cancellationToken, registrationId);
         }
         finally
         {
@@ -495,6 +534,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     private async Task InvokeOperation(string registrationId, string method, long revision, CancellationToken cancellationToken)
     {
         RequireRegistration(registrationId);
+        if (!_enabled) return;
         await js.InvokeVoidAsync(method, cancellationToken, registrationId, revision);
     }
 
@@ -502,6 +542,7 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
     {
         RequireRegistration(registrationId);
         ValidateScope(scope);
+        if (!_enabled) return;
         await js.InvokeVoidAsync(method, cancellationToken, registrationId, scope);
     }
 
@@ -534,7 +575,8 @@ public sealed class ClayDraftService(IJSRuntime js) : IAsyncDisposable
             return;
         try
         {
-            await js.InvokeVoidAsync("clayDraftStore.unregister", registrationId);
+            if (_enabled)
+                await js.InvokeVoidAsync("clayDraftStore.unregister", registrationId);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException)
         {
