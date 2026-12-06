@@ -1,0 +1,27 @@
+@namespace Clayzor.Lib.Web.Controls.Components.Tree
+
+<MudTextField T="string"
+              Value="@(Tree?.QuickSearchText ?? string.Empty)"
+              ValueChanged="SearchAsync"
+              Placeholder="Быстрый поиск"
+              aria-label="Быстрый поиск"
+              Adornment="Adornment.Start"
+              AdornmentIcon="@Icons.Material.Filled.Search"
+              Immediate="true"
+              DebounceInterval="300"
+              Clearable="true"
+              Disabled="@(Tree is null)"
+              Variant="Variant.Outlined"
+              Margin="Margin.Dense"
+              Class="clay-tree-quick-search" />
+
+@code {
+    /// <summary>Дерево, к которому применяется быстрый поиск.</summary>
+    [Parameter] public ClayTreeView? Tree { get; set; }
+
+    private async Task SearchAsync(string value)
+    {
+        if (Tree is not null)
+            await Tree.QuickSearchAsync(value);
+    }
+}

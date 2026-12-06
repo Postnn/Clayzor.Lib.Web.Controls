@@ -37,7 +37,7 @@ public partial class ClayTreeView
     private bool _isDefaultOnly;
 
     /// <inheritdoc/>
-    bool IClayTreeView.MarksVisible => IsFilterActive && !_isDefaultOnly;
+    bool IClayTreeView.MarksVisible => (IsFilterActive || HasQuickSearch) && !_isDefaultOnly;
 
     /// <summary>Количество активных условий — для бейджа встроенной или внешней кнопки.</summary>
     public int ActiveFilterCount => ClayFilterDescriptionBuilder.CountActiveLeaves(_filterRoot);
@@ -354,7 +354,7 @@ public partial class ClayTreeView
     /// </summary>
     private async Task ApplyFilterAsync()
     {
-        if (_filterRoot.Nodes.Count == 0)
+        if (_filterRoot.Nodes.Count == 0 && !HasQuickSearch)
         {
             _isDefaultOnly     = false;
             _filterMatchCount  = 0;
@@ -365,7 +365,7 @@ public partial class ClayTreeView
             return;
         }
 
-        _isDefaultOnly = ComputeIsDefaultOnly();
+        _isDefaultOnly = !HasQuickSearch && ComputeIsDefaultOnly();
 
         if (_isDefaultOnly)
         {
@@ -385,9 +385,11 @@ public partial class ClayTreeView
         var filterCols = BuildFilterColumns();
         var knownColumns = new HashSet<string>(
             filterCols.Select(c => c.SqlName), StringComparer.OrdinalIgnoreCase);
+        if (HasQuickSearch)
+            knownColumns.Add(Options.Schema.TextColumn);
 
         var dp = new DynamicParameters();
-        var whereClause = ClayCompositeSqlBuilder.Build(_filterRoot, dp, knownColumns);
+        var whereClause = ClayCompositeSqlBuilder.Build(BuildEffectiveFilterRoot(), dp, knownColumns);
 
         if (whereClause is null)
         {
@@ -400,6 +402,7 @@ public partial class ClayTreeView
 
         var max = Options.MaxFilterRecords;
         if (max <= 0) max = 100;
+        var quickSearchRevision = _quickSearchRevision;
 
         _isFiltering = true;
         StateHasChanged();
@@ -409,6 +412,8 @@ public partial class ClayTreeView
             await RunBusyAsync("Поиск…", async () =>
             {
                 var result = await _dataSource.LoadFilteredAsync(whereClause, dp, max);
+                if (quickSearchRevision != _quickSearchRevision)
+                    return;
                 if (result.Error is not null)
                 {
                     _error = result.Error;

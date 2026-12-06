@@ -1772,6 +1772,22 @@ body {
     gap: 4px;
 }
 
+.clay-tree-external-toolbar {
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.clay-tree-quick-search {
+    flex: 1 1 150px;
+    min-width: 120px;
+    max-width: 220px;
+    margin: 0;
+}
+
+.clay-tree-quick-search .mud-input-control {
+    margin: 0;
+}
+
 .clay-tree-toolbar-info {
     padding: 2px 0 4px 0;
     font-size: 0.75rem;
@@ -1922,7 +1938,7 @@ body {
     opacity: 1;
 }
 
-.clay-tree-node--selected .clay-tree-node-menu {
+.clay-tree-node--selected > .clay-tree-node-row .clay-tree-node-menu {
     opacity: 1;
 }
 
