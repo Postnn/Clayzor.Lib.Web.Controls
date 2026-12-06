@@ -2766,6 +2766,20 @@ body {
         padding: 3px;
     }
 
+    .clay-grid :is(.clay-grid-toolbar, .grouping-tray, .filter-tray, .mud-table-head) .mud-icon-button {
+        width: var(--clay-grid-action-size) !important;
+        min-width: var(--clay-grid-action-size) !important;
+        height: var(--clay-grid-action-size) !important;
+        padding: var(--clay-grid-action-padding) !important;
+    }
+
+    .clay-grid :is(.clay-grid-toolbar, .grouping-tray, .filter-tray, .mud-table-head) .mud-icon-button .mud-svg-icon,
+    .clay-grid .clay-grid-paginator .mud-icon-button .mud-svg-icon {
+        width: var(--clay-grid-action-icon-size);
+        height: var(--clay-grid-action-icon-size);
+        font-size: var(--clay-grid-action-icon-size);
+    }
+
     .clay-form-toolbar-bar {
         padding-bottom: 2px;
     }
