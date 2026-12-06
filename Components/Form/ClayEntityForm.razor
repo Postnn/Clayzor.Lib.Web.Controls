@@ -7,7 +7,7 @@
         <MudPaper Class="@($"clay-entity-form {_opt.Class}")"
                   MaxWidth="@_opt.MaxWidth"
                   Elevation="@_opt.Elevation">
-            @if (ToolbarVisible)
+            @if (ToolbarVisible && !_initialLoadPending)
             {
                 <div class="clay-entity-form-toolbar">
                     @Toolbar
@@ -15,10 +15,13 @@
                 </div>
             }
             <div class="clay-entity-form-content">
-                @ChildContent
+                @if (!_initialLoadPending)
+                {
+                    @ChildContent
+                }
             </div>
         </MudPaper>
-        @if (Footer is not null)
+        @if (Footer is not null && !_initialLoadPending)
         {
             <MudPaper Class="clay-entity-form-footer" MaxWidth="@_opt.MaxWidth" Elevation="0">
                 @Footer
@@ -40,6 +43,7 @@
     private ClayEntityFormOptions _opt = new();
     private CancellationTokenSource? _loadingDelay;
     private bool _loadingVisible;
+    private bool _initialLoadPending = true;
 
     [CascadingParameter(Name = "EntityFormActions")] private RenderFragment? EntityFormActions { get; set; }
 
@@ -58,7 +62,7 @@
     /// <summary>Настройки ширины и оформления формы.</summary>
     [Parameter] public ClayEntityFormOptions? Options { get; set; }
 
-    /// <summary>Показывает общий индикатор во время загрузки или сохранения самой формы.</summary>
+    /// <summary>Показывает общий индикатор и скрывает всю панель команд только до первого завершения загрузки.</summary>
     [Parameter] public bool Loading { get; set; }
 
     /// <summary>Подпись общего индикатора загрузки.</summary>
@@ -74,6 +78,8 @@
     protected override void OnParametersSet()
     {
         _opt = Options ?? new ClayEntityFormOptions();
+        if (!Loading)
+            _initialLoadPending = false;
         UpdateLoadingDelay();
     }
 
