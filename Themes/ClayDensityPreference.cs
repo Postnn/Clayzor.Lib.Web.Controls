@@ -8,6 +8,9 @@ public enum ClayDensityPreference
 
     /// <summary>Компактная плотность для рабочих списков и форм.</summary>
     Compact,
+
+    /// <summary>Суперкомпактная плотность для форм и таблиц с высокой насыщенностью.</summary>
+    ExtraCompact,
 }
 
 /// <summary>Сериализация и отображаемые названия режимов плотности.</summary>
@@ -21,6 +24,7 @@ public static class ClayDensityCatalog
     public static ClayDensityPreference Parse(string? value) => value switch
     {
         "compact" => ClayDensityPreference.Compact,
+        "extra-compact" => ClayDensityPreference.ExtraCompact,
         _ => ClayDensityPreference.Comfortable,
     };
 
@@ -29,6 +33,7 @@ public static class ClayDensityCatalog
     {
         ClayDensityPreference.Comfortable => "comfortable",
         ClayDensityPreference.Compact => "compact",
+        ClayDensityPreference.ExtraCompact => "extra-compact",
         _ => throw new ArgumentOutOfRangeException(nameof(preference)),
     };
 
@@ -37,6 +42,7 @@ public static class ClayDensityCatalog
     {
         ClayDensityPreference.Comfortable => "Обычная",
         ClayDensityPreference.Compact => "Компактная",
+        ClayDensityPreference.ExtraCompact => "Суперкомпактная",
         _ => throw new ArgumentOutOfRangeException(nameof(preference)),
     };
 }

@@ -1,5 +1,5 @@
 window.clayDensity = {
     apply(value) {
-        document.documentElement.dataset.density = value === "compact" ? "compact" : "comfortable";
+        document.documentElement.dataset.density = value === "compact" || value === "extra-compact" ? value : "comfortable";
     }
 };
