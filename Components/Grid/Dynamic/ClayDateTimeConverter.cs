@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clayzor.Lib.Web.Settings;
 
 namespace Clayzor.Lib.Web.Controls.Components.Grid.Dynamic;
 
@@ -49,6 +50,8 @@ public static class ClayDateTimeConverter
             : format == "dd.mm.yy hh:mi" ? "dd.MM.yy HH:mm"
             : format;
 
-        return local?.ToString(fmt, CultureInfo.InvariantCulture) ?? "";
+        return local is { } date
+            ? ClayCorporateCulture.Current?.FormatDateTime(date, fmt) ?? date.ToString(fmt, CultureInfo.InvariantCulture)
+            : "";
     }
 }

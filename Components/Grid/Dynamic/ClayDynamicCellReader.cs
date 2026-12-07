@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using Clayzor.Lib.Web.Settings;
 using System.Text.RegularExpressions;
 using Clayzor.Lib.Entities.DynamicGrid;
 
@@ -94,6 +96,32 @@ public sealed partial class ClayDynamicCellReader : IClayGridCellReader
                 return true;
         }
     }
+
+    internal static string? FormatDisplayValue(object? value, ClayColumnDefinition column)
+    {
+        if ((ClayColumnKind)column.Type == ClayColumnKind.Date && value is DateTime date)
+        {
+            var format = string.IsNullOrWhiteSpace(column.Format) ? "d" : column.Format;
+            return ClayCorporateCulture.Current?.FormatDateTime(date, format) ?? date.ToString(format);
+        }
+
+        if ((ClayColumnKind)column.Type != ClayColumnKind.Number || value is not IFormattable number)
+            return null;
+
+        var numberFormat = column.Format;
+        if (string.IsNullOrWhiteSpace(numberFormat))
+        {
+            if (ClayCorporateCulture.Current is null)
+                return null;
+            numberFormat = value is decimal or double or float ? "N" : "N0";
+        }
+
+        try { return number.ToString(numberFormat, CultureInfo.CurrentCulture); }
+        catch (FormatException) { return null; }
+    }
+
+    internal string? FormatDisplayValue(object? value, string sqlName) =>
+        _colBySqlName.TryGetValue(sqlName, out var column) ? FormatDisplayValue(value, column) : null;
 
     private string? ResolveLookup(string sqlName, object? raw)
     {

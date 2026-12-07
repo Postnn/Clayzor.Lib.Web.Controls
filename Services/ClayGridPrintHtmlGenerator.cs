@@ -1,4 +1,6 @@
 using System.Text;
+using Clayzor.Lib.Web.Controls.Components.Grid.Dynamic;
+using Clayzor.Lib.Web.Settings;
 using Clayzor.Lib.Entities;
 using Clayzor.Lib.Web.Controls.Components.Grid;
 
@@ -135,7 +137,8 @@ public static class ClayGridPrintHtmlGenerator
         {
             string cellValue = "";
             if (cellReader.TryGetCellValue(detailRow, columns[c], out var value, out var valueType))
-                cellValue = FormatCellValue(value, valueType);
+                cellValue = (cellReader as ClayDynamicCellReader)?.FormatDisplayValue(value, columns[c].SqlName)
+                    ?? FormatCellValue(value, valueType);
 
             sb.Append("<td class=\"mud-table-cell\">")
               .Append(EscapeHtml(cellValue))
@@ -156,9 +159,10 @@ public static class ClayGridPrintHtmlGenerator
                 ? ClayGridPrintStyles.BoolTrueIcon
                 : ClayGridPrintStyles.BoolFalseIcon;
         if (type == typeof(DateTime))
-            return ((DateTime)value).ToString("dd.MM.yyyy");
+            return ClayCorporateCulture.Current?.FormatDateTime((DateTime)value, "d")
+                ?? ((DateTime)value).ToString("dd.MM.yyyy");
         if (type == typeof(decimal) || type == typeof(float) || type == typeof(double))
-            return ((IFormattable)value).ToString("N2", null);
+            return ((IFormattable)value).ToString(ClayCorporateCulture.Current is null ? "N2" : "N", null);
 
         return value.ToString() ?? "";
     }

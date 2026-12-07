@@ -436,7 +436,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
                     }
                     else
                     {
-                        text = raw;
+                        text = ClayDynamicCellReader.FormatDisplayValue(v, col) ?? raw;
                     }
                 }
                 return (RenderFragment)(builder =>

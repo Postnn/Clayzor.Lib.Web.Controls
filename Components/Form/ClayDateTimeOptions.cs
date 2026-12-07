@@ -1,3 +1,5 @@
+using Clayzor.Lib.Web.Settings;
+
 namespace Clayzor.Lib.Web.Controls.Components.Form;
 
 /// <summary>Настройки объединённого поля <see cref="ClayDateTime"/>.</summary>
@@ -7,10 +9,10 @@ public sealed class ClayDateTimeOptions : ClayInputOptions
     public bool ShowTime { get; set; } = true;
 
     /// <summary>Формат отображения даты.</summary>
-    public string DateFormat { get; set; } = "dd.MM.yyyy";
+    public string DateFormat { get; set; } = ClayCorporateCulture.Current?.Culture.DateTimeFormat.ShortDatePattern ?? "dd.MM.yyyy";
 
     /// <summary>Формат отображения времени.</summary>
-    public string TimeFormat { get; set; } = "HH:mm:ss";
+    public string TimeFormat { get; set; } = ClayCorporateCulture.Current?.Culture.DateTimeFormat.LongTimePattern ?? "HH:mm:ss";
 
     /// <summary>Минимально допустимая дата.</summary>
     public DateTime? MinDate { get; set; }
