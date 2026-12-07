@@ -1,12 +1,12 @@
 <MudDialog DefaultFocus="DefaultFocus.FirstChild">
     <TitleContent>Несохранённые изменения</TitleContent>
     <DialogContent>
-        <MudText>Что сделать с введёнными данными?</MudText>
+        <MudText>Изменения ещё не сохранены. Выберите, что сделать с ними.</MudText>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => Choose(ClayEditorCancelChoice.Continue))">Продолжить редактирование</MudButton>
-        <MudButton Color="Color.Error" OnClick="@(() => Choose(ClayEditorCancelChoice.CloseWithoutSaving))">Закрыть без сохранения</MudButton>
-        <MudButton OnClick="@(() => Choose(ClayEditorCancelChoice.ResetAndStay))">@ResetText</MudButton>
+        <ClayToolbarButton Options="ContinueOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.Continue))" />
+        <ClayToolbarButton Options="CloseOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.CloseWithoutSaving))" />
+        <ClayToolbarButton Options="ResetOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.ResetAndStay))" />
     </DialogActions>
 </MudDialog>
 
@@ -15,6 +15,16 @@
 
     /// <summary>Подпись действия сброса для редактора существующей записи или режима создания.</summary>
     [Parameter] public string ResetText { get; set; } = "Отменить мои изменения и загрузить из БД";
+
+    private static readonly ClayToolbarButtonOptions ContinueOptions = new()
+    {
+        Text = "Продолжить редактирование", Variant = Variant.Filled, Color = Color.Primary,
+    };
+    private static readonly ClayToolbarButtonOptions CloseOptions = new()
+    {
+        Text = "Закрыть без сохранения", Color = Color.Error,
+    };
+    private ClayToolbarButtonOptions ResetOptions => new() { Text = ResetText };
 
     private void Choose(ClayEditorCancelChoice choice) => Dialog?.Close(DialogResult.Ok(choice));
 }

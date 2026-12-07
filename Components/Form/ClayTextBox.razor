@@ -19,9 +19,9 @@
                   Margin="@_opt.Margin"
                   Class="@FieldClass"
                   OnKeyDown="@CommitEnterAsync"
-                  data-draft-key="@(_opt.InputType == InputType.Password ? null : _opt.DraftKey)"
-                  data-draft-exclude="@(_opt.InputType == InputType.Password ? string.Empty : null)"
-                  data-clay-enter-native="@(_opt.InputType == InputType.Password ? string.Empty : null)"
+                  data-draft-key="@(IsSensitive ? null : _opt.DraftKey)"
+                  data-draft-exclude="@(IsSensitive ? string.Empty : null)"
+                  data-clay-enter-native="@(IsSensitive ? string.Empty : null)"
                   data-clay-text-commit="@(CanCommitEnter ? _focus.Key : null)"
                   data-clay-text-deferred="@(CanCommitEnter && !_opt.Immediate ? string.Empty : null)" />
 </ClayField>
@@ -34,7 +34,8 @@
     private ClayEditorFocusClient _focus = null!;
     private int _valueCallbacks;
     private bool _enterPending;
-    private bool CanCommitEnter => !_opt.Disabled && !_opt.ReadOnly && _opt.InputType != InputType.Password;
+    private bool IsSensitive => _opt.Sensitive || _opt.InputType == InputType.Password;
+    private bool CanCommitEnter => !_opt.Disabled && !_opt.ReadOnly && !IsSensitive;
 
     private string FieldClass => _opt.Required && !_opt.Disabled && !_opt.ReadOnly
         ? $"clay-form-field clay-required-editable {_opt.Class}"

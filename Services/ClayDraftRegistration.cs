@@ -17,6 +17,9 @@ public sealed class ClayDraftRegistration : IAsyncDisposable
     internal long? MaximumRestoreBytes { get; }
     internal bool IsRam { get; }
 
+    /// <summary>Признак включённого хранения черновика для регистрации.</summary>
+    public bool IsEnabled => _owner.IsEnabled;
+
     /// <summary>Состояние, восстановленное при регистрации.</summary>
     public ClayDraftRestore Restore { get; private set; }
 

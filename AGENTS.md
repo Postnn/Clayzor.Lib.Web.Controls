@@ -50,7 +50,7 @@
 | **ClayDbReconnectOverlay** — оверлей при недоступности SQL Server | — |
 | **ClayButton** — обёртка `MudTooltip` + `MudIconButton` с авто-сбросом тултипа | — |
 | **ClayField** — общий каркас label/контрол/ошибка; `LabelPlacement=Above` по умолчанию, `Left` для компактных форм и `Above` на узком экране | — |
-| **ClayText / ClayTextBox / ClayTextArea / ClayNumber / ClayDatePicker / ClayTime** — общие поля форм по аналогии с legacy; используют `ClayField` с внешним label, центрируют placeholder и переиспользуют механику `ClayTextBox` | — |
+| **ClayText / ClayTextBox / ClayTextArea / ClayNumber / ClayDatePicker / ClayTime** — общие поля форм по аналогии с legacy; используют `ClayField` с внешним label, центрируют placeholder и переиспользуют механику `ClayTextBox`. `ClayTextBoxOptions.Sensitive` исключает значение из черновиков независимо от `InputType`, поэтому авторизованные секреты могут отображаться обычным текстом без потери защиты черновика | — |
 | **ClayDropDownList** — нередактируемый список фиксированных значений по аналогии с legacy; использует `ClayField`, штатную рамку фокуса без внутреннего outline и компактный popup | — |
 | **ClayRadioGroup\<TValue\>** — типизированная radio-группа для enum и других фактических значений поля, без индексов вариантов | — |
 | **ClayToolbar / ClayToolbarButton** — панель команд формы редактирования | — |
@@ -96,7 +96,7 @@
 | **ClayErrorService** (Scoped) — хранит состояние последней ошибки SQL, реализует `ISqlErrorHandler` |
 | **ISqlErrorHandler** (DALC) — интерфейс, вызываемый `DbManager` при `SqlException` |
 | **ClayDbReconnectService** (Scoped) — авто-переподключение к SQL Server (3×30s health-check); forceLoad разрешён только после подтверждения сохранности черновиков через `clayDraftStore.canReload` |
-| **ClayDraftService** (Scoped) — общий API [DR-01](../../docs/agents/forms.md). Изоляция экземпляров, серверный AES-256 ключ в RAM документа, адресное удаление IndexedDB при штатном закрытии, scoped raw/typed и accepted revisions. Хранятся только поля черновика и их ревизии; журнал бизнес-операций и попыток не используется. Глобальный `ClayDraft:Enabled=false` создаёт здоровые пустые no-op регистрации без JS/IndexedDB/HTTP-ключа и не удаляет старые черновики |
+| **ClayDraftService** (Scoped) — общий API [DR-01](../../docs/agents/forms.md). Изоляция экземпляров, серверный AES-256 ключ в RAM документа, адресное удаление IndexedDB при штатном закрытии, scoped raw/typed и accepted revisions. Хранятся только поля черновика и их ревизии; журнал бизнес-операций и попыток не используется. Глобальный `ClayDraft:Enabled=false` создаёт здоровые пустые no-op регистрации без JS/IndexedDB/HTTP-ключа и не удаляет старые черновики; `ClayDraftRegistration.IsEnabled` позволяет не требовать положительную ревизию в no-op режиме |
 | **ClayFormWindowService** (Scoped) — отдельные окна форм; `clayOpen` — единственный разрешённый API открытия карточек/форм с устойчивым ключом и сохранением размера/позиции в `localStorage`; прямой `window.open` вне этой реализации запрещён |
 | **ClayReflectionCellReader** — читает значение ячейки через рефлексию |
 | **ClayGridExportFileName** — `Sanitize(title)` — убирает недопустимые символы из имени файла |

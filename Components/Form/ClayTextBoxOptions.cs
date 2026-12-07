@@ -12,6 +12,9 @@ public sealed class ClayTextBoxOptions : ClayInputOptions
     /// <summary>Передавать изменения при вводе, а не только при потере фокуса.</summary>
     public bool Immediate { get; set; } = true;
 
+    /// <summary>Исключает значение из черновиков независимо от способа отображения.</summary>
+    public bool Sensitive { get; set; }
+
     /// <summary>Тип поля ввода, включая скрытый ввод пароля.</summary>
     public MudBlazor.InputType InputType { get; set; } = MudBlazor.InputType.Text;
 }
