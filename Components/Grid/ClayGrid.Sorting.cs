@@ -19,6 +19,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     {
         if (!_opt.AllowSorting)
             return;
+        if (!ValidateDynamicColumn(sqlName)) return;
         var sortName = _columnBySqlName.TryGetValue(sqlName, out var meta)
             ? meta.SortName
             : sqlName;
@@ -43,6 +44,13 @@ public partial class ClayGrid<TEntity> where TEntity : class
         StateHasChanged();
     }
 
+    private bool ValidateDynamicColumn(string sqlName)
+    {
+        if (!_opt.Dynamic || _columnBySqlName.ContainsKey(sqlName)) return true;
+        Snackbar.Add("Ошибка определения идентификатора колонки", MudBlazor.Severity.Error);
+        return false;
+    }
+
     /// <summary>Синхронная обёртка над <see cref="ToggleSort"/> для onclick-обработчиков.</summary>
     private void HandleSortClick(string sqlName) => _ = ToggleSort(sqlName);
 
@@ -52,6 +60,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// </summary>
     public RenderFragment GetSortBadge(string sqlName) => builder =>
     {
+        if (!ValidateDynamicColumn(sqlName)) return;
         var sortName = _columnBySqlName.TryGetValue(sqlName, out var meta)
             ? meta.SortName
             : sqlName;
