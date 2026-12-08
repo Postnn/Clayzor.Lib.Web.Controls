@@ -2357,7 +2357,7 @@ body {
 }
 
 .clay-grid-service-cell {
-    white-space: nowrap;
+    white-space: normal;
 }
 
 .clay-grid-service-cell .mud-icon-button,
@@ -2383,6 +2383,15 @@ body {
 
 .clay-grid-service-add.mud-icon-button:hover {
     background-color: var(--mud-palette-action-default-hover) !important;
+}
+
+/* Popovers are rendered in a separate host, so read density from the document root. */
+:root[data-density="compact"] .mud-picker-container:has(.mud-picker-calendar-container, .mud-picker-time-clock) {
+    zoom: 0.85;
+}
+
+:root[data-density="extra-compact"] .mud-picker-container:has(.mud-picker-calendar-container, .mud-picker-time-clock) {
+    zoom: 0.75;
 }
 
 .mud-picker-toolbar {
@@ -2981,6 +2990,20 @@ body {
 
     .clay-text {
         min-width: 0;
+    }
+
+    .clay-filter-operator-popover :is(.mud-list-item, .mud-menu-item) {
+        box-sizing: border-box;
+        min-height: var(--clay-control-height);
+        padding: 2px var(--clay-select-input-padding-x);
+        font-size: var(--clay-font-size);
+        line-height: 1.25;
+    }
+
+    .clay-filter-operator-popover :is(.mud-list-item-text, .mud-typography) {
+        margin-block: 0;
+        font-size: inherit;
+        line-height: inherit;
     }
 
     .clay-dropdown-popover .mud-list-item {

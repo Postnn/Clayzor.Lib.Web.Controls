@@ -21,6 +21,7 @@
                        @bind-Value="_op1"
                        Variant="Variant.Outlined"
                        Margin="Margin.Dense"
+                       PopoverClass="clay-filter-operator-popover"
                        AnchorOrigin="Origin.BottomLeft">
                 @foreach (var op in _availableOperators)
                 {
@@ -62,6 +63,7 @@
                            @bind-Value="_op2"
                            Variant="Variant.Outlined"
                            Margin="Margin.Dense"
+                           PopoverClass="clay-filter-operator-popover"
                            AnchorOrigin="Origin.BottomLeft">
                     @foreach (var op in _availableOperators)
                     {
@@ -117,6 +119,9 @@
 
     /// <summary>Тип данных колонки — определяет доступные операторы и поле ввода.</summary>
     [Parameter] public ColumnType ColumnType { get; set; } = ColumnType.Text;
+
+    /// <summary>Метаданные колонки, включая специализированные типы динамического грида.</summary>
+    [Parameter] public ColumnTypes.ColumnTypeDescriptor? ColumnDescriptor { get; set; }
 
     /// <summary>Существующий фильтр для режима редактирования. null — новый фильтр.</summary>
     [Parameter] public ColumnFilter? ExistingFilter { get; set; }
@@ -227,24 +232,18 @@
 
     protected override void OnParametersSet()
     {
-        _descriptor = ColumnTypes.ColumnTypeRegistry.FromKind(ColumnType);
+        _descriptor = ColumnDescriptor ?? ColumnTypes.ColumnTypeRegistry.FromKind(ColumnType);
         _availableOperators = (IReadOnlyList<ColumnFilterOperator>)_descriptor.Operators;
 
         if (ExistingFilter is not null)
         {
-            _op1    = ExistingFilter.Operator;
-            _value1 = LookupOptions is not null
-                ? ExistingFilter.Value
-                : _descriptor.Parse(ExistingFilter.Value?.ToString());
+            (_op1, _value1) = RestoreClause(ExistingFilter.Operator, ExistingFilter.Value);
 
             if (ExistingFilter.HasSecondClause)
             {
                 _showSecond = true;
                 _logic      = ExistingFilter.LogicalOperator;
-                _op2        = ExistingFilter.SecondOperator;
-                _value2     = LookupOptions is not null
-                    ? ExistingFilter.SecondValue
-                    : _descriptor.Parse(ExistingFilter.SecondValue?.ToString());
+                (_op2, _value2) = RestoreClause(ExistingFilter.SecondOperator, ExistingFilter.SecondValue);
             }
             else
             {
@@ -260,6 +259,11 @@
             _showSecond = false;
         }
     }
+
+    private (ColumnFilterOperator Operator, object? Value) RestoreClause(ColumnFilterOperator op, object? value)
+        => _availableOperators.Contains(op)
+            ? (op, LookupOptions is not null ? value : _descriptor.Parse(value?.ToString()))
+            : (_descriptor.DefaultOperator, null);
 
     private static bool ValueHasContent(object? value) =>
         value is string s ? !string.IsNullOrEmpty(s) : value is not null;

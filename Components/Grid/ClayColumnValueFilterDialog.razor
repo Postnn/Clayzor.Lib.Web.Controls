@@ -33,10 +33,11 @@
             else
             {
                 @* ── Контекстный список условий (треб. 7) ───────── *@
-                @if (_availableOperators.Count > 1 && ColumnType != ColumnType.Boolean)
+                @if (_availableOperators.Count > 1 && _descriptor.Kind != ColumnType.Boolean)
                 {
                     <div style="display:flex;align-items:center">
                         <MudMenu Dense="true"
+                                 PopoverClass="clay-filter-operator-popover"
                                  AnchorOrigin="Origin.TopRight"
                                  TransformOrigin="Origin.TopLeft">
                             <ActivatorContent Context="menuCtx">
@@ -170,6 +171,9 @@
     /// <summary>Тип данных колонки.</summary>
     [Parameter] public ColumnType ColumnType { get; set; } = ColumnType.Text;
 
+    /// <summary>Метаданные колонки, включая специализированные типы динамического грида.</summary>
+    [Parameter] public ColumnTypes.ColumnTypeDescriptor? ColumnDescriptor { get; set; }
+
     /// <summary>Пользовательская подпись true для булевой колонки. null → «Да».</summary>
     [Parameter] public string? BoolTrueLabel { get; set; }
 
@@ -205,7 +209,7 @@
     private HashSet<object?> _checkedValues = [];
     private bool _blankChecked;
 
-    private string _conditionsLabel => ColumnType switch
+    private string _conditionsLabel => _descriptor.Kind switch
     {
         ColumnType.Text    => "Текстовые фильтры",
         ColumnType.Number  => "Числовые фильтры",
@@ -219,7 +223,7 @@
     /// <summary>Ленивая загрузка значений при открытии диалога.</summary>
     protected override async Task OnInitializedAsync()
     {
-        _descriptor = ColumnTypes.ColumnTypeRegistry.FromKind(ColumnType);
+        _descriptor = ColumnDescriptor ?? ColumnTypes.ColumnTypeRegistry.FromKind(ColumnType);
         _availableOperators = (IReadOnlyList<ColumnFilterOperator>?)_descriptor.Operators ?? [];
 
         await LoadAsync();

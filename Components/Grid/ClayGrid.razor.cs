@@ -19,7 +19,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     private const string SelectColumnKey = "__clay_select";
 
     /// <summary>Единая фиксированная ширина сервисной колонки для всех режимов грида.</summary>
-    private static string GetServiceColumnStyle() => "width:88px;min-width:88px;max-width:88px";
+    private static string GetServiceColumnStyle() => "width:70.4px;min-width:70.4px;max-width:70.4px";
 
     private bool HasServiceColumn => _opt.EditDialogType is not null || HasDynamicEdit || RowActions is not null
         || OnAdd.HasDelegate && !_opt.ShowToolbar && _opt.ShowAddButton;

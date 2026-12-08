@@ -1,5 +1,6 @@
 using Clayzor.Lib.Entities.DynamicGrid;
 using Clayzor.Lib.Web.Controls.Components.Filter;
+using Clayzor.Lib.Web.Controls.Components.Grid.ColumnTypes;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using MudBlazor.Extensions;
@@ -122,7 +123,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
             return;
         }
 
-        var colType  = _opt.FilterColumnTypes.TryGetValue(sqlName, out var t) ? t : ColumnType.Text;
+        var descriptor = GetColumnMeta(sqlName)?.Type
+            ?? ColumnTypeRegistry.FromKind(_opt.FilterColumnTypes.GetValueOrDefault(sqlName, ColumnType.Text));
         // Ищем существующий лист ColumnDialog для этой колонки
         var existing = _filterRoot.Nodes
             .OfType<ColumnFilter>()
@@ -132,7 +134,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         {
             { x => x.ColumnDisplayName, displayName },
             { x => x.ColumnSqlName,     sqlName },
-            { x => x.ColumnType,        colType },
+            { x => x.ColumnDescriptor,  descriptor },
             { x => x.ExistingFilter,    existing },
             { x => x.InitialOperator,   initialOperator },
             { x => x.LookupOptions,     _opt.FilterLookupOptions?.GetValueOrDefault(sqlName) },
@@ -310,8 +312,6 @@ public partial class ClayGrid<TEntity> where TEntity : class
         var definition = _dynamicDef;
         if (!((IClayGrid)this).IsValueFilterAvailable(sqlName) || !_columnBySqlName.TryGetValue(sqlName, out var meta)) return;
 
-        var colType = _opt.FilterColumnTypes.TryGetValue(sqlName, out var t) ? t : ColumnType.Text;
-
         var existingValue = _filterRoot.Nodes
             .OfType<ValueFilter>()
             .FirstOrDefault(vf => string.Equals(vf.Column, sqlName, StringComparison.OrdinalIgnoreCase));
@@ -332,7 +332,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         {
             { x => x.ColumnSqlName,            sqlName },
             { x => x.ColumnDisplayName,        meta.DisplayName },
-            { x => x.ColumnType,               colType },
+            { x => x.ColumnDescriptor,         meta.Type },
             { x => x.BoolTrueLabel,            meta.BoolTrueLabel },
             { x => x.BoolFalseLabel,           meta.BoolFalseLabel },
             { x => x.ExistingValueFilter,      existingValue },
