@@ -10,7 +10,7 @@
                   Placeholder="@(_opt.Placeholder ?? (_opt.Required ? " " : null))"
                   InputType="@_opt.InputType"
                   Required="@_opt.Required"
-                  RequiredError="@_opt.RequiredError"
+                  RequiredError="@ClayRequiredFeedback.Resolve(_opt.RequiredError)"
                   Disabled="@_opt.Disabled"
                   ReadOnly="@_opt.ReadOnly"
                   MaxLength="@(_opt.MaxLength > 0 ? _opt.MaxLength : int.MaxValue)"

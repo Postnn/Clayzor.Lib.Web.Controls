@@ -29,7 +29,8 @@
                 }
             </MudSelect>
 
-            <ClayFilterValueEditor Type="@_descriptor"
+            <ClayFilterValueEditor Type="@_descriptor" ValidationChanged="@StateHasChanged"
+                                    @ref="_valueEditor1"
                                     Value="@_value1"
                                     ValueChanged="@(v => _value1 = v)"
                                     Options="@LookupOptions"
@@ -71,7 +72,8 @@
                     }
                 </MudSelect>
 
-                <ClayFilterValueEditor Type="@_descriptor"
+                <ClayFilterValueEditor Type="@_descriptor" ValidationChanged="@StateHasChanged"
+                                        @ref="_valueEditor2"
                                         Value="@_value2"
                                         ValueChanged="@(v => _value2 = v)"
                                         Options="@LookupOptions"
@@ -262,15 +264,19 @@
 
     private (ColumnFilterOperator Operator, object? Value) RestoreClause(ColumnFilterOperator op, object? value)
         => _availableOperators.Contains(op)
-            ? (op, LookupOptions is not null ? value : _descriptor.Parse(value?.ToString()))
+            ? (op, LookupOptions is not null || (_descriptor.Kind == ColumnType.Date && value is DateTime)
+                ? value : _descriptor.Parse(value?.ToString()))
             : (_descriptor.DefaultOperator, null);
 
     private static bool ValueHasContent(object? value) =>
         value is string s ? !string.IsNullOrEmpty(s) : value is not null;
 
-    private bool Clause1HasValue => IsNoValueOperator(_op1) || ValueHasContent(_value1);
+    private ClayFilterValueEditor? _valueEditor1;
+    private ClayFilterValueEditor? _valueEditor2;
 
-    private bool Clause2HasValue => IsNoValueOperator(_op2) || ValueHasContent(_value2);
+    private bool Clause1HasValue => IsNoValueOperator(_op1) || (ValueHasContent(_value1) && _valueEditor1?.HasInvalidDate != true);
+
+    private bool Clause2HasValue => IsNoValueOperator(_op2) || (ValueHasContent(_value2) && _valueEditor2?.HasInvalidDate != true);
 
     private bool HasValidValue => _showSecond
         ? Clause1HasValue && Clause2HasValue

@@ -264,7 +264,7 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
             throw new ArgumentOutOfRangeException(nameof(Options), "MinSearchLength не может быть отрицательным.");
 
         Required = _options.Required;
-        RequiredError = _options.RequiredError;
+        RequiredError = Clayzor.Lib.Web.Controls.Components.Form.ClayRequiredFeedback.Resolve(_options.RequiredError);
         base.OnParametersSet();
     }
 

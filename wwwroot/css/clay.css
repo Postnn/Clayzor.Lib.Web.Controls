@@ -2444,8 +2444,7 @@ body {
 :root {
     --clay-picker-panel-width: 310px;
     --clay-picker-panel-height: 305px;
-    --clay-picker-toolbar-height: 64px;
-    --clay-calendar-toolbar-height: 36px;
+    --clay-picker-toolbar-height: 36px;
     --clay-picker-day-size: 36px;
     --clay-picker-clock-scale: 1;
 }
@@ -2453,8 +2452,7 @@ body {
 :root[data-density="compact"] {
     --clay-picker-panel-width: 274px;
     --clay-picker-panel-height: 258px;
-    --clay-picker-toolbar-height: 49px;
-    --clay-calendar-toolbar-height: 30px;
+    --clay-picker-toolbar-height: 30px;
     --clay-picker-day-size: 30px;
     --clay-picker-clock-scale: 0.85;
 }
@@ -2462,8 +2460,7 @@ body {
 :root[data-density="extra-compact"] {
     --clay-picker-panel-width: 250px;
     --clay-picker-panel-height: 234px;
-    --clay-picker-toolbar-height: 42px;
-    --clay-calendar-toolbar-height: 26px;
+    --clay-picker-toolbar-height: 26px;
     --clay-picker-day-size: 27px;
     --clay-picker-clock-scale: 0.77;
 }
@@ -2497,8 +2494,6 @@ body {
     align-items: center;
     justify-content: flex-start;
     column-gap: 8px;
-    height: var(--clay-calendar-toolbar-height) !important;
-    min-height: var(--clay-calendar-toolbar-height) !important;
     padding-inline: 12px !important;
 }
 
@@ -3569,4 +3564,15 @@ body {
 
 .clay-presence-list small {
     opacity: 0.8;
+}
+
+/* The event boundary adds no visual box to the picker layout. */
+.clay-date-keyboard-calendar {
+    display: contents;
+}
+
+/* The calendar cursor previews a day without changing the selected value. */
+.mud-picker-calendar .clay-date-keyboard-day {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
 }

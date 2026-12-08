@@ -60,7 +60,7 @@ public sealed class ClaySelectOptions
     /// <summary>
     /// Текст ошибки обязательного поля.
     /// </summary>
-    public string RequiredError { get; set; } = "Выберите значение";
+    public string RequiredError { get; set; } = string.Empty;
 
     /// <summary>Не показывать стандартное сообщение обязательности, если форма выводит свою подсказку. Проверка остаётся активной.</summary>
     public bool SuppressRequiredMessage { get; set; }

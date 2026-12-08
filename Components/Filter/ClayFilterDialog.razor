@@ -20,11 +20,13 @@
         }
 
         <div style="flex:1 1 auto;overflow-y:auto;min-height:0">
-            <ClayFilterGroup Node="@_draft"
-                              Columns="@Columns"
-                              LookupOptions="@LookupOptions"
-                              IsRoot="true"
-                              OnChanged="@OnDraftChanged" />
+            <MudForm @ref="_fields" @bind-IsValid="_fieldsValid">
+                <ClayFilterGroup Node="@_draft"
+                                  Columns="@Columns"
+                                  LookupOptions="@LookupOptions"
+                                  IsRoot="true"
+                                  OnChanged="@OnDraftChanged" />
+            </MudForm>
         </div>
     </DialogContent>
 
@@ -35,7 +37,7 @@
         <MudSpacer />
         <MudButton OnClick="@Cancel" Variant="Variant.Text">@ClayFilterStrings.Cancel</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled"
-                   OnClick="@Apply">@ClayFilterStrings.Apply</MudButton>
+                   OnClick="@Apply" Disabled="@(!_fieldsValid)">@ClayFilterStrings.Apply</MudButton>
     </DialogActions>
 </MudDialog>
 
