@@ -50,6 +50,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
     // Ошибка инициализации динамического режима
     private string? _dynamicError;
+    private string? _dynamicErrorDetails;
 
     /// <summary>Читает смещение клиента; после недоступного JS повторяется на следующем render.</summary>
     private async Task InitClientOffset()
@@ -189,6 +190,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         // ── Ошибка (CGFR1 §12) ──
         _dynamicError = null;
+        _dynamicErrorDetails = null;
 
         // ── Shared-режим ──
         _isSharedMode = false;
@@ -267,10 +269,6 @@ public partial class ClayGrid<TEntity> where TEntity : class
             Db, gridId, opt.SettingsTable, opt.ColumnsTable, opt.Schema);
         if (_dynamicDef is null)
         {
-            // Если ошибка connectivity — оверлей переподключения всё покажет,
-            // не выводим ложное «Грид не найден»
-            if (ErrorService.IsCurrentErrorConnectivity)
-                return;
             _dynamicError = $"Грид не найден: запрос №{gridId} отсутствует в «{opt.SettingsTable}».";
             return;
         }
@@ -565,7 +563,11 @@ public partial class ClayGrid<TEntity> where TEntity : class
     private async Task HandleDynamicEdit(IDetailRow detail)
     {
         var idVal = GetRowIdValue(detail.Item);
-        if (idVal is null) return;
+        if (idVal is null)
+        {
+            Snackbar.Add("Не удалось определить идентификатор записи.", Severity.Error);
+            return;
+        }
         var url = BuildDynamicEditUrl(_dynamicEditUrl!, idVal);
         await OpenDynamicFormAsync(url, _dynamicEditUrl!);
     }
@@ -605,29 +607,57 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <summary>Обработчик клика по кнопке удаления строки.</summary>
     private async Task HandleDynamicDelete(object? rowItem)
     {
+        var definition = _dynamicDef;
+        var deleteSql = _dynamicDeleteSql;
+        if (definition is null || deleteSql is null) return;
+
         var idVal = GetRowIdValue(rowItem);
-        if (idVal is null || _dynamicDeleteSql is null) return;
+        if (idVal is null)
+        {
+            Snackbar.Add("Не удалось определить идентификатор записи.", Severity.Error);
+            return;
+        }
 
         var parameters = new DialogParameters<ConfirmDialog>
         {
-            { x => x.Message, "Удалить запись?" }
+            { x => x.Message, "Вы уверены, что хотите удалить эту запись?" },
+            { x => x.ConfirmText, "Да" },
+            { x => x.CancelText, "Нет" },
         };
         var options = new DialogOptionsEx { DragMode = MudDialogDragMode.Simple };
-        var dialog = await DialogService.ShowExAsync<ConfirmDialog>("Подтверждение", parameters, options);
+        var dialog = await DialogService.ShowExAsync<ConfirmDialog>("Внимание!", parameters, options);
         var result = await dialog.Result;
         if (result is null || result.Canceled) return;
+        if (!ReferenceEquals(definition, _dynamicDef))
+        {
+            Snackbar.Add("Список изменился. Удаление отменено.", Severity.Warning);
+            return;
+        }
 
-        await DynamicSql.ExecuteAsync(Db, _dynamicDeleteSql, new { id = idVal });
-        await NotifyQueryChanged();
+        try
+        {
+            await DynamicSql.ExecuteAsync(Db, deleteSql, new { id = idVal }, withErrorContext: true);
+        }
+        catch (SqlException exception)
+        {
+            ErrorService.ReportOperationFailure("Не удалось удалить запись.", exception);
+            return;
+        }
+
+        if (ReferenceEquals(definition, _dynamicDef))
+            await NotifyQueryChanged();
     }
 
     /// <summary>Извлекает значение ID строки из словаря-строки по IdColumn.</summary>
     private string? GetRowIdValue(object? rowItem)
     {
-        if (_dynamicDef is null) return null;
+        if (string.IsNullOrWhiteSpace(_dynamicDef?.IdColumn)) return null;
         if (rowItem is IReadOnlyDictionary<string, object?> dict
-            && dict.TryGetValue(_dynamicDef.IdColumn!, out var v) && v is not null)
-            return v.ToString();
+            && dict.TryGetValue(_dynamicDef.IdColumn, out var v) && v is not null and not DBNull)
+        {
+            var id = v.ToString();
+            return string.IsNullOrWhiteSpace(id) ? null : id;
+        }
         return null;
     }
 
@@ -681,10 +711,12 @@ public partial class ClayGrid<TEntity> where TEntity : class
         }
     }
 
-    private void ShowDynamicLoadError(SqlException exception) =>
-        _dynamicError = $"Не удалось загрузить данные запроса {_opt.Title} #{_dynamicGridId}.\n" +
-            $"Ошибка: {exception.Message}\n" +
-            $"Строка подключения: {MaskConnectionStringPassword(Db.ConnectionString)}";
+    private void ShowDynamicLoadError(SqlException exception)
+    {
+        _dynamicError = $"Не удалось загрузить данные запроса {_opt.Title} #{_dynamicGridId}.";
+        _dynamicErrorDetails = $"Ошибка: {exception.Message}\n" +
+            $"Строка подключения: {MaskConnectionStringPassword(Db.ConnectionString)}\n{exception}";
+    }
 
     internal static string MaskConnectionStringPassword(string connectionString)
     {
@@ -713,6 +745,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     {
         _currentDynamicKey = null;
         _dynamicError = null;
+        _dynamicErrorDetails = null;
         await OnParametersSetAsync();
         await InvokeAsync(StateHasChanged);
     }
@@ -771,7 +804,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         var orderBy = query.BuildOrderBy(_opt.DefaultOrder, AllowedOrderExpressions());
 
-        TotalCount = await DynamicSql.QueryCountAsync(Db, _opt.SelectSql, where, dp);
+        TotalCount = await DynamicSql.QueryCountAsync(Db, _opt.SelectSql, where, dp, required: true);
 
         // Кламп страницы: после сужающего фильтра PageNumber мог уйти за диапазон
         var totalPages = query.PageSize > 0 && TotalCount > 0
@@ -788,7 +821,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         }
 
         var rows = await DynamicSql.QueryPagedRowsAsync(
-            Db, _opt.SelectSql, where, orderBy, dp, query.PageNumber, query.PageSize);
+            Db, _opt.SelectSql, where, orderBy, dp, query.PageNumber, query.PageSize, required: true);
         Items = rows.Select(r => (TEntity)(object)new ClayDynamicRow(r)).ToList();
     }
 

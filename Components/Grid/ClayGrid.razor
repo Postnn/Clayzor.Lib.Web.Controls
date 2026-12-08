@@ -20,6 +20,13 @@
             <MudAlert Severity="Severity.Warning">
                 <div class="d-flex flex-wrap align-center gap-4">
                     <span class="clay-grid-error-text">@_dynamicError</span>
+                    @if (_dynamicErrorDetails is not null)
+                    {
+                        <details class="clay-grid-error-details">
+                            <summary>Детали ошибки</summary>
+                            <pre>@_dynamicErrorDetails</pre>
+                        </details>
+                    }
                     <MudButton Size="Size.Small" Variant="Variant.Outlined"
                                OnClick="RetryDynamicAsync">
                         Повторить

@@ -1,3 +1,4 @@
+using Clayzor.Lib.Entities.DynamicGrid;
 using Clayzor.Lib.Web.Controls.Components.Filter;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
@@ -63,6 +64,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         if (string.IsNullOrEmpty(draggedSqlName))
             return;
+        if (!ValidateDynamicColumn(draggedSqlName)) return;
         if (!_columnBySqlName.TryGetValue(draggedSqlName, out var cm) || !cm.Filterable)
             return;
 
@@ -109,6 +111,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// </summary>
     private async Task OpenFilterDialog(string sqlName, string displayName, ColumnFilterOperator? initialOperator = null)
     {
+        if (!ValidateDynamicColumn(sqlName)) return;
+        var definition = _dynamicDef;
         // Взаимоисключение: нельзя задать условие при активном фильтре по значению
         if (_filterRoot.Nodes.OfType<ValueFilter>()
                 .Any(vf => string.Equals(vf.Column, sqlName, StringComparison.OrdinalIgnoreCase) && vf.HasValue))
@@ -143,7 +147,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
             $"Фильтр: {displayName}", parameters, options);
         var result = await dialog.Result;
 
-        if (result is not null && !result.Canceled && result.Data is ColumnFilter colFilter)
+        if (result is not null && !result.Canceled && result.Data is ColumnFilter colFilter
+            && IsCurrentDynamicColumn(definition, sqlName))
         {
             colFilter.Source = ClayFilterSource.ColumnDialog;
             // Взаимоисключение: удалить ValueFilter этой колонки
@@ -178,6 +183,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <summary>Удаляет листовой фильтр колонки из дерева.</summary>
     private async Task RemoveFilter(string sqlName)
     {
+        if (!ValidateDynamicColumn(sqlName)) return;
         var leaf = _filterRoot.Nodes
             .OfType<ColumnFilter>()
             .FirstOrDefault(f => f.Column == sqlName && f.Source == ClayFilterSource.ColumnDialog);
@@ -299,6 +305,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <inheritdoc cref="IClayGrid.OpenValueFilterDialog"/>
     async Task IClayGrid.OpenValueFilterDialog(string sqlName)
     {
+        if (!ValidateDynamicColumn(sqlName)) return;
+        var definition = _dynamicDef;
         if (!((IClayGrid)this).IsValueFilterAvailable(sqlName) || !_columnBySqlName.TryGetValue(sqlName, out var meta)) return;
 
         var colType = _opt.FilterColumnTypes.TryGetValue(sqlName, out var t) ? t : ColumnType.Text;
@@ -340,7 +348,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
             $"Фильтр: {meta.DisplayName}", parameters, options);
         var result = await dialog.Result;
 
-        if (result is null || result.Canceled || result.Data is null) return;
+        if (result is null || result.Canceled || result.Data is null
+            || !IsCurrentDynamicColumn(definition, sqlName)) return;
 
         switch (result.Data)
         {
@@ -364,6 +373,13 @@ public partial class ClayGrid<TEntity> where TEntity : class
                 }
                 break;
         }
+    }
+
+    private bool IsCurrentDynamicColumn(ClayGridDefinition? definition, string sqlName)
+    {
+        if (ReferenceEquals(definition, _dynamicDef)) return ValidateDynamicColumn(sqlName);
+        Snackbar.Add("Не удалось найти колонку по идентификатору.", Severity.Error);
+        return false;
     }
 
     /// <summary>
