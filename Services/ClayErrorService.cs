@@ -65,7 +65,7 @@ public class ClayErrorService : ISqlErrorHandler
         foreach (var (name, value) in parameters)
             if (IsSensitiveName(name) && value is not null)
                 AddSensitiveValue(value.ToString(), _sensitiveValues);
-        ErrorMessage = exception.Number >= 50000 ? Redact(exception.Message, _sensitiveValues) :
+        ErrorMessage = GetSqlUserMessage(exception) is { } userMessage ? Redact(userMessage, _sensitiveValues) :
             DbManager.IsConnectivityError(exception) ? "Нет соединения с базой данных." : "Не удалось выполнить запрос к базе данных.";
         CommandLabels = ["Запрос"];
         CommandTexts = [Redact(commandText, _sensitiveValues)];
@@ -96,7 +96,9 @@ public class ClayErrorService : ISqlErrorHandler
         }
         PresentedInline = false;
         _exception = exception;
-        ErrorMessage = Redact(message, _sensitiveValues);
+        var userMessage = exception is SqlException sqlError ? GetSqlUserMessage(sqlError) : null;
+        ErrorMessage = Redact(userMessage is null || message.Contains(userMessage, StringComparison.Ordinal)
+            ? message : $"{message} {userMessage}", _sensitiveValues);
         HasError = true;
         HasOperationContext = true;
         ShowDebug = false;
@@ -126,6 +128,18 @@ public class ClayErrorService : ISqlErrorHandler
             OnChanged?.Invoke();
         }
         return string.Join(Environment.NewLine, details);
+    }
+
+    // The trigger's validation and the SQL Server rollback notice are separate records.
+    private static string? GetSqlUserMessage(SqlException exception)
+    {
+        var messages = exception.Errors.Cast<SqlError>()
+            .Where(error => error.Number >= 50000)
+            .Select(error => error.Message.Trim())
+            .Where(message => message.Length != 0)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return messages.Length == 0 ? null : string.Join(Environment.NewLine, messages);
     }
 
     internal static string SanitizeConnectionString(string value) => SanitizeConnectionString(value, []);
