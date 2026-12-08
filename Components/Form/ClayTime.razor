@@ -8,7 +8,7 @@
                    Label=""
                    Placeholder="@(_opt.Required ? " " : null)"
                    Required="@_opt.Required"
-                   RequiredError="@_opt.RequiredError"
+                   RequiredError="@ClayRequiredFeedback.Resolve(_opt.RequiredError)"
                    Disabled="@_opt.Disabled"
                    ReadOnly="@_opt.ReadOnly"
                    TimeFormat="@_opt.TimeFormat"

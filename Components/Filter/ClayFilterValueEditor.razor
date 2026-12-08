@@ -1,5 +1,6 @@
 @using Clayzor.Lib.Web.Controls.Components.Grid
 @using Clayzor.Lib.Web.Controls.Components.Grid.ColumnTypes
+@using Clayzor.Lib.Web.Controls.Components.Form
 
 @* Редактор значения фильтра — единый компонент для ClayColumnFilterDialog и будущего
    диалога составного фильтра (задача 09). Скрывается при операторах без значения. *@
@@ -46,12 +47,15 @@
                 break;
 
             case ColumnType.Date:
-                <MudDatePicker Class="clay-filter-value--date" Placeholder="Значение"
+                <div @onkeydown:stopPropagation="true">
+                    <ClayConfirmedDateInput @ref="_dateEditor" InputId="@_dateInputId" Editable="true" Class="clay-filter-value--date" Placeholder="Значение"
+                               ErrorChanged="@OnDateErrorChanged"
                                Date="@(_typedValue as DateTime?)"
                                DateChanged="@((DateTime? v) => OnTypedChanged(v))"
                                Variant="Variant.Outlined" Margin="Margin.Dense"
                                Clearable="true" DateFormat="dd.MM.yyyy" AutoClose="true"
                                ShowAdjacentMonthDays="true" AutoFocus="@AutoFocus" />
+                </div>
                 break;
 
             case ColumnType.Boolean:

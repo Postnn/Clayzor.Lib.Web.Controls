@@ -40,6 +40,10 @@ document.addEventListener("pointerup", event => {
 }, true);
 document.addEventListener("keydown", event => {
     recordInteraction(event);
+    if (event.target?.matches?.(".clay-date-keyboard-calendar .mud-picker-calendar-day") &&
+        !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(event.key))
+        event.preventDefault();
     if (!isPlainEnter(event) || !event.isTrusted || event.repeat)
         return;
     const input = event.target?.closest?.(popupPickerSelector);
@@ -414,4 +418,19 @@ export function detach(root) {
         cancelAnimationFrame(state.frame);
     root.removeEventListener("keydown", state.keyDown);
     scopes.delete(root);
+}
+
+export function readEditorText(inputId) {
+    return document.getElementById(inputId)?.value ?? null;
+}
+
+
+export function readFocusedCalendarDay(calendarId) {
+    const calendar = document.getElementById(calendarId);
+    const day = document.activeElement?.closest?.(".mud-picker-calendar-day");
+    if (!day || !calendar?.contains(day) || day.disabled)
+        return null;
+    const prefix = "clay-calendar-day-";
+    const marker = Array.from(day.classList).find(name => name.startsWith(prefix));
+    return marker?.slice(prefix.length) ?? null;
 }
