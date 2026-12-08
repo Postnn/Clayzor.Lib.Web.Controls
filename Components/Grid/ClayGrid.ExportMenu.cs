@@ -130,86 +130,75 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
     // ── Печать ───────────────────────────────────────────────────────────────────
 
-    private async Task PrintCurrentPageInternal()
+    private bool _printInProgress;
+
+    private Task PrintCurrentPageInternal() => PrintInternalAsync("печати (текущая страница)", columns =>
+        _opt.Dynamic
+            ? BuildDynamicPrintHtmlForCurrentPage(columns, BuildFilterDescription(), BuildGroupDescription())
+            : DataLoader!.BuildPrintHtmlForCurrentPageAsync(
+                columns, _opt.Title, BuildFilterDescription(), BuildGroupDescription()));
+
+    private Task PrintAllInternal() => PrintInternalAsync("печати (все данные)", columns =>
+        _opt.Dynamic
+            ? BuildDynamicPrintHtmlForAll(columns, BuildFilterDescription(), BuildGroupDescription())
+            : DataLoader!.BuildPrintHtmlAsync(columns, _opt.Title, BuildFilterDescription(), BuildGroupDescription()));
+
+    private Task PrintSelectedInternal()
     {
-        if (!_opt.Dynamic && DataLoader is null) return;
-        var columns = await ResolveExportColumnsAsync("печати (текущая страница)");
-        if (columns is null) return;
+        var selectedIds = _selectedIds.ToList();
+        if (selectedIds.Count == 0) return Task.CompletedTask;
 
-        string? html = null;
-        await RunBusyAsync("Подготовка печатной формы…", async () =>
-        {
-            html = _opt.Dynamic
-                ? await BuildDynamicPrintHtmlForCurrentPage(
-                      columns, BuildFilterDescription(), BuildGroupDescription())
-                : await DataLoader!.BuildPrintHtmlForCurrentPageAsync(
-                      columns, _opt.Title, BuildFilterDescription(), BuildGroupDescription());
-        });
-
-        if (html is null) return;
-        try
-        {
-            await JS.InvokeAsync<object>("clayGridPrint.printHtml", html);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Ошибка печати: {ex.Message}", Severity.Error);
-        }
+        return PrintInternalAsync("печати (выбранные записи)", columns =>
+            _opt.Dynamic
+                ? BuildDynamicPrintHtmlForSelected(columns, selectedIds, BuildFilterDescription(), BuildGroupDescription())
+                : DataLoader!.BuildPrintHtmlForSelectedAsync(columns, _opt.Title, selectedIds,
+                    BuildFilterDescription(), BuildGroupDescription()));
     }
 
-    private async Task PrintAllInternal()
+    private async Task PrintInternalAsync(string contextLabel,
+        Func<IReadOnlyList<ClayColumnMeta>, Task<string>> buildHtml)
     {
-        if (!_opt.Dynamic && DataLoader is null) return;
-        var columns = await ResolveExportColumnsAsync("печати (все данные)");
-        if (columns is null) return;
+        if (_printInProgress || (!_opt.Dynamic && DataLoader is null)) return;
 
-        string? html = null;
-        await RunBusyAsync("Подготовка печатной формы…", async () =>
-        {
-            html = _opt.Dynamic
-                ? await BuildDynamicPrintHtmlForAll(
-                      columns, BuildFilterDescription(), BuildGroupDescription())
-                : await DataLoader!.BuildPrintHtmlAsync(
-                      columns, _opt.Title, BuildFilterDescription(), BuildGroupDescription());
-        });
+        var definition = _dynamicDef;
+        var loader = DataLoader;
+        bool IsCurrentGrid() => ReferenceEquals(definition, _dynamicDef) && ReferenceEquals(loader, DataLoader);
 
-        if (html is null) return;
+        _printInProgress = true;
         try
         {
-            await JS.InvokeAsync<object>("clayGridPrint.printHtml", html);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Ошибка печати: {ex.Message}", Severity.Error);
-        }
-    }
+            var columns = await ResolveExportColumnsAsync(contextLabel);
+            if (columns is null) return;
+            if (columns.Count == 0)
+            {
+                Snackbar.Add("Не выбраны колонки для печати.", Severity.Warning);
+                return;
+            }
+            if (!IsCurrentGrid())
+            {
+                Snackbar.Add("Список изменился. Печать отменена.", Severity.Warning);
+                return;
+            }
 
-    private async Task PrintSelectedInternal()
-    {
-        if (!_opt.Dynamic && DataLoader is null) return;
-        if (_selectedIds.Count == 0) return;
-        var columns = await ResolveExportColumnsAsync("печати (выбранные записи)");
-        if (columns is null) return;
-
-        string? html = null;
-        await RunBusyAsync("Подготовка печатной формы…", async () =>
-        {
-            html = _opt.Dynamic
-                ? await BuildDynamicPrintHtmlForSelected(
-                      columns, _selectedIds.ToList(), BuildFilterDescription(), BuildGroupDescription())
-                : await DataLoader!.BuildPrintHtmlForSelectedAsync(
-                      columns, _opt.Title, _selectedIds.ToList(),
-                      BuildFilterDescription(), BuildGroupDescription());
-        });
-
-        if (html is null) return;
-        try
-        {
-            await JS.InvokeAsync<object>("clayGridPrint.printHtml", html);
+            string? html = null;
+            await RunBusyAsync("Подготовка печатной формы…", async () => html = await buildHtml(columns));
+            if (!IsCurrentGrid())
+            {
+                Snackbar.Add("Список изменился. Печать отменена.", Severity.Warning);
+                return;
+            }
+            if (html is not null)
+                await JS.InvokeVoidAsync("clayGridPrint.printHtml", html);
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) { }
+        catch (JSDisconnectedException) { }
+        catch (Exception exception)
         {
-            Snackbar.Add($"Ошибка печати: {ex.Message}", Severity.Error);
+            ErrorService.ReportOperationFailure("Не удалось получить информацию для печати!", exception);
+        }
+        finally
+        {
+            _printInProgress = false;
         }
     }
 

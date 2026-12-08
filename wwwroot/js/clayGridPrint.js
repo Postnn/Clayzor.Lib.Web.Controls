@@ -16,25 +16,39 @@ window.clayGridPrint = (function () {
      * @returns {Promise<void>}
      */
     function printHtml(html) {
-        return new Promise(function (resolve) {
+        return new Promise(function (resolve, reject) {
             var iframe = document.createElement('iframe');
-            // Off‑screen — never covers the visible grid, but still renders for print
+            // Off-screen — never covers the visible grid, but still renders for print.
             iframe.style.cssText =
                 'position:absolute;left:-9999px;top:0;width:800px;height:600px;';
 
-            document.body.appendChild(iframe);
-
-            var doc = iframe.contentWindow.document;
-            doc.open();
-            doc.write(html);
-            doc.close();
-
-            iframe.contentWindow.addEventListener('afterprint', function () {
-                document.body.removeChild(iframe);
+            var printWindow;
+            function cleanup() {
+                if (printWindow) printWindow.removeEventListener('afterprint', afterPrint);
+                iframe.remove();
+            }
+            function afterPrint() {
+                cleanup();
                 resolve();
-            });
+            }
 
-            iframe.contentWindow.print();
+            try {
+                document.body.appendChild(iframe);
+                printWindow = iframe.contentWindow;
+                if (!printWindow || typeof printWindow.print !== 'function') {
+                    throw new Error('Печать недоступна в этом браузере.');
+                }
+
+                var doc = printWindow.document;
+                doc.open();
+                doc.write(html);
+                doc.close();
+                printWindow.addEventListener('afterprint', afterPrint, { once: true });
+                printWindow.print();
+            } catch (error) {
+                cleanup();
+                reject(error);
+            }
         });
     }
 
