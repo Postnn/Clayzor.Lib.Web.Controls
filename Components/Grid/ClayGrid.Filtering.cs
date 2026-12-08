@@ -253,6 +253,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// </summary>
     private async Task OpenCompositeFilterDialog(ClayFilterGroupNode? seedRoot)
     {
+        var definition = _dynamicDef;
         // Фильтруемые колонки — все зарегистрированные Filterable (включая сгруппированные,
         // чтобы диалог мог разрешить display-name для колонок, которые и сгруппированы, и фильтруются)
         var filterableCols = _columnBySqlName.Values
@@ -278,7 +279,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             "Настраиваемый фильтр", parameters, options);
         var result = await dialog.Result;
 
-        if (result is not null && !result.Canceled && result.Data is ClayFilterGroupNode newRoot)
+        if (result is not null && !result.Canceled && result.Data is ClayFilterGroupNode newRoot && ReferenceEquals(definition, _dynamicDef))
         {
             _filterRoot = newRoot;
             _pageNumber = 1;
@@ -430,18 +431,12 @@ public partial class ClayGrid<TEntity> where TEntity : class
         string sqlName, ClayDataQuery query, int limit)
     {
         var selectSql     = _opt.SelectSql ?? string.Empty;
-        var searchColumns = _opt.SearchColumns ?? [];
         var meta          = _columnBySqlName[sqlName];
         var isText        = meta.Type.Kind == ColumnType.Text;
 
-        var searchWhere = query.BuildWhereClause(searchColumns);
-        var dp          = new Dapper.DynamicParameters();
-        dp.Add("search", $"%{query.SearchText}%");
-
-        var clonedRoot     = CloneFilterTreeWithoutColumn(query.CompositeFilter, sqlName);
-        var compositeWhere = BuildDynamicFilter(clonedRoot, dp);
-        var where          = ClayDataQuery.CombineWhere(searchWhere, compositeWhere);
-        var bracketedCol   = $"[{sqlName}]";
+        var clonedRoot = CloneFilterTreeWithoutColumn(query.CompositeFilter, sqlName);
+        var (where, dp) = BuildDynamicReadWhere(new ClayDataQuery { SearchText = query.SearchText, CompositeFilter = clonedRoot });
+        var bracketedCol = $"[{sqlName.Replace("]", "]]")}]";
 
         var notBlank = isText
             ? $"{bracketedCol} IS NOT NULL AND {bracketedCol} <> ''"
@@ -456,7 +451,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             ) t
             """;
 
-        var distinctCount = (await Db.QueryAsync<int>(countSql, dp)).FirstOrDefault();
+        var distinctCount = (await Db.QueryRequiredAsync<int>(countSql, dp)).FirstOrDefault();
 
         var blankCheck = isText
             ? $"{bracketedCol} IS NULL OR {bracketedCol} = ''"
@@ -468,7 +463,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
                 {(blankWhere is null ? "" : $"WHERE {blankWhere}")}
             ) THEN 1 ELSE 0 END
             """;
-        var hasBlanks = (await Db.QueryAsync<int>(blankSql, dp)).FirstOrDefault() == 1;
+        var hasBlanks = (await Db.QueryRequiredAsync<int>(blankSql, dp)).FirstOrDefault() == 1;
 
         if (distinctCount > limit)
             return new DistinctValuesResult { Capped = true, HasBlanks = hasBlanks };
@@ -480,7 +475,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             ORDER BY v
             """;
         dp.Add("lim", limit);
-        var rows      = await Db.QueryAsync<dynamic>(valuesSql, dp);
+        var rows      = await Db.QueryRequiredAsync<dynamic>(valuesSql, dp);
         var rawValues = ((IEnumerable<dynamic>)rows)
             .Select(r => (object?)((IDictionary<string, object>)r)["v"])
             .Select(v => v is DBNull ? null : v)
