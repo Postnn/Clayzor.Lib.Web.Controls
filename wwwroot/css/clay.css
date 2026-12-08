@@ -2741,6 +2741,11 @@ body {
     }
 }
 
+.clay-confirm-message {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
 .clay-grid-error-text {
     white-space: pre-line;
     overflow-wrap: anywhere;
