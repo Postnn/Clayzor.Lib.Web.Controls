@@ -61,7 +61,9 @@ public partial class ClayFilterValueEditor : ComponentBase
         if (_takesValue)
         {
             // Синхронизируем _typedValue из внешнего Value через дескриптор
-            _typedValue = Options is not null
+            // A selected calendar date is already typed. Formatting it in the current culture and
+            // parsing it as invariant can swap month and day and retrigger DateChanged indefinitely.
+            _typedValue = Options is not null || (Type.Kind == ColumnType.Date && Value is DateTime)
                 ? Value
                 : Type.Parse(Value?.ToString());
         }

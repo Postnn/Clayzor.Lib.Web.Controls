@@ -59,8 +59,8 @@
     --clay-tree-indent: 11px;
     --clay-tree-row-padding: 8px;
     --clay-tree-toolbar-gap: 6px;
-    --clay-date-width: 11rem;
-    --clay-time-width: 10.25rem;
+    --clay-date-width: 9.5rem;
+    --clay-time-width: 9.25rem;
     --clay-field-label-gap: 8px;
     --clay-select-input-padding-x: 14px;
     --clay-accent:      3px;        /* Gold underline accent */
@@ -89,6 +89,8 @@
     --clay-tree-indent: 7px;
     --clay-tree-row-padding: 4px;
     --clay-tree-toolbar-gap: 2px;
+    --clay-date-width: 8.5rem;
+    --clay-time-width: 8.25rem;
 }
 
 html {
@@ -356,8 +358,8 @@ body {
     --clay-form-toolbar-margin: 4px;
     --clay-field-label-gap: 4px;
     --clay-select-input-padding-x: 7px;
-    --clay-date-width: 10rem;
-    --clay-time-width: 9.5rem;
+    --clay-date-width: 8.25rem;
+    --clay-time-width: 8rem;
 }
 
 :root[data-density="extra-compact"] .clay-form-field :is(input, textarea).mud-input-root {
@@ -1298,11 +1300,14 @@ body {
 
 /* ── Error bar (ClayErrorBar) ── */
 .clay-error-bar {
+    position: relative;
+    padding-inline-start: 16px;
+    padding-inline-end: calc(var(--clay-control-height) + 18px);
     background: var(--mud-palette-surface);
     color: var(--mud-palette-text-primary);
     border: 1px solid var(--mud-palette-error);
     border-left-width: 4px;
-    padding: 12px 16px;
+    padding-block: 12px;
     margin-bottom: 16px;
 }
 .clay-error-bar__header {
@@ -1316,7 +1321,10 @@ body {
     overflow-wrap: anywhere;
     flex: 1;
 }
-.clay-error-bar__close {
+.clay-error-bar .clay-error-bar__close {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-end: 4px;
     cursor: pointer;
     color: var(--mud-palette-text-secondary);
     font-size: var(--clay-font-size);
@@ -1661,7 +1669,33 @@ body {
     margin-left: auto;
 }
 
+.clay-editor-cancel-dialog .mud-dialog-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.clay-editor-cancel-dialog .mud-dialog-actions > * {
+    max-inline-size: 100%;
+    margin-inline: 0;
+}
+
+.clay-editor-cancel-dialog .mud-dialog-actions .clay-form-toolbar-button {
+    height: auto !important;
+    min-height: var(--clay-control-height);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding-block: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 /* ── Filter common ── */
+.clay-filter-value--lookup { max-inline-size: 15rem; }
+.clay-filter-value--number { max-inline-size: 10rem; }
+.clay-filter-value--decimal { max-inline-size: 12rem; }
+.clay-filter-value--date { max-inline-size: var(--clay-date-width); }
+.clay-filter-value--boolean { max-inline-size: 9rem; }
+
 .clay-column-filter-fields {
     display: flex;
     flex-direction: column;
@@ -2347,9 +2381,29 @@ body {
 
 .mud-table .clay-grid-service-header,
 .mud-table .clay-grid-service-cell {
-    padding-left: 4px !important;
-    padding-right: 4px !important;
+    padding-inline: 3px !important;
     text-align: center;
+}
+
+.mud-data-grid .mud-table-body .mud-table-row > .clay-grid-service-cell.sticky-left {
+    background-color: var(--clay-grid-row-bg, var(--mud-palette-surface)) !important;
+    background-image: linear-gradient(var(--clay-grid-service-tint, transparent), var(--clay-grid-service-tint, transparent));
+}
+
+:where(.mud-table-striped) .mud-table-body .mud-table-row:nth-of-type(odd) > .clay-grid-service-cell.sticky-left {
+    --clay-grid-service-tint: var(--mud-palette-table-striped);
+}
+
+.mud-table-body .mud-table-row:hover > .clay-grid-service-cell.sticky-left {
+    --clay-grid-service-tint: var(--clay-grid-row-hover, var(--mud-palette-table-hover));
+}
+
+.mud-table-body .mud-table-row:has(.clay-checkbox[title="Выбрать запись"][aria-checked="true"]) > .clay-grid-service-cell.sticky-left {
+    --clay-grid-service-tint: var(--clay-grid-row-selected, var(--mud-palette-table-hover));
+}
+
+.mud-table-body .mud-table-row:has(.group-header-cell) > .clay-grid-service-cell.sticky-left {
+    --clay-grid-service-tint: var(--clay-command-bg, var(--mud-palette-background-gray));
 }
 
 .clay-grid-service-header .column-header {
@@ -2385,31 +2439,180 @@ body {
     background-color: var(--mud-palette-action-default-hover) !important;
 }
 
-/* Popovers are rendered in a separate host, so read density from the document root. */
-:root[data-density="compact"] .mud-picker-container:has(.mud-picker-calendar-container, .mud-picker-time-clock) {
-    zoom: 0.85;
+/* Size the popup independently from its type. The clock face keeps MudBlazor's
+   original coordinate system while the panel and header use the density tokens. */
+:root {
+    --clay-picker-panel-width: 310px;
+    --clay-picker-panel-height: 305px;
+    --clay-picker-toolbar-height: 64px;
+    --clay-calendar-toolbar-height: 36px;
+    --clay-picker-day-size: 36px;
+    --clay-picker-clock-scale: 1;
 }
 
-:root[data-density="extra-compact"] .mud-picker-container:has(.mud-picker-calendar-container, .mud-picker-time-clock) {
-    zoom: 0.75;
+:root[data-density="compact"] {
+    --clay-picker-panel-width: 274px;
+    --clay-picker-panel-height: 258px;
+    --clay-picker-toolbar-height: 49px;
+    --clay-calendar-toolbar-height: 30px;
+    --clay-picker-day-size: 30px;
+    --clay-picker-clock-scale: 0.85;
 }
 
-.mud-picker-toolbar {
-    height: 64px !important;
-    min-height: 64px !important;
+:root[data-density="extra-compact"] {
+    --clay-picker-panel-width: 250px;
+    --clay-picker-panel-height: 234px;
+    --clay-picker-toolbar-height: 42px;
+    --clay-calendar-toolbar-height: 26px;
+    --clay-picker-day-size: 27px;
+    --clay-picker-clock-scale: 0.77;
+}
+
+.mud-picker-container:has(.mud-picker-datepicker-toolbar, .mud-picker-calendar-container, .mud-picker-time-clock)
+    :is(.mud-picker-content, .mud-picker-calendar-container, .mud-picker-month-container) {
+    width: var(--clay-picker-panel-width);
+    min-width: 0;
+}
+
+.mud-picker-container:has(.mud-picker-datepicker-toolbar, .mud-picker-calendar-container, .mud-picker-time-clock) .mud-picker-content {
+    min-height: var(--clay-picker-panel-height);
+    font-size: var(--clay-font-size);
+}
+
+.mud-popover.mud-popover-open:has(.mud-picker-container) {
+    max-block-size: calc(100dvh - 16px);
+    overflow-y: auto;
+    translate: 0 var(--clay-picker-shift-y, 0px);
+}
+
+.mud-picker-toolbar:not(.mud-picker-toolbar-landscape) {
+    height: var(--clay-picker-toolbar-height) !important;
+    min-height: var(--clay-picker-toolbar-height) !important;
     padding: 0 16px !important;
+}
+
+.mud-picker-container .mud-picker-datepicker-toolbar:not(.mud-picker-toolbar-landscape) {
+    /* The date label is a separate button, even when there is no selected date. */
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    column-gap: 8px;
+    height: var(--clay-calendar-toolbar-height) !important;
+    min-height: var(--clay-calendar-toolbar-height) !important;
+    padding-inline: 12px !important;
 }
 
 .mud-picker-datepicker-toolbar .mud-button-year,
 .mud-picker-datepicker-toolbar .mud-button-date {
-    font-size: 1.25rem !important;
-    line-height: 1.25 !important;
+    font-size: calc(var(--clay-font-size) * 1.25) !important;
+    line-height: 1.15 !important;
+}
+
+.mud-picker-calendar-header-switch {
+    margin-block: 2px 6px;
+}
+
+.mud-picker-calendar-header-switch > .mud-icon-button {
+    margin: 0 5px;
+    padding: 3px;
 }
 
 .mud-picker-timepicker-toolbar .mud-timepicker-button,
 .mud-picker-timepicker-toolbar .mud-timepicker-separator {
-    font-size: 2rem !important;
+    font-size: calc(var(--clay-font-size) * 1.4) !important;
     line-height: 1.25 !important;
+}
+
+.mud-picker-calendar .mud-day,
+.mud-picker-calendar-header-day .mud-day-label {
+    width: var(--clay-picker-day-size);
+    font-size: var(--clay-font-size);
+}
+
+.mud-picker-calendar .mud-day {
+    height: var(--clay-picker-day-size);
+}
+
+.mud-picker-calendar:has(> .mud-day),
+.mud-picker-calendar-header-day:has(> .mud-day-label:nth-child(7):last-child) {
+    display: grid;
+    grid-template-columns: repeat(7, var(--clay-picker-day-size));
+    column-gap: 4px;
+    justify-content: center;
+    max-height: none;
+}
+
+.mud-picker-calendar > .mud-day,
+.mud-picker-calendar-header-day:has(> .mud-day-label:nth-child(7):last-child) > .mud-day-label {
+    margin-inline: 0;
+}
+
+.mud-picker-calendar-header-day .mud-day-label {
+    line-height: 1.25;
+}
+
+/* The corporate calendar starts on Monday; the last two columns are the weekend. */
+.mud-picker-calendar-header-day > .mud-day-label:nth-last-child(-n+2),
+.mud-picker-calendar > .mud-day:is(:nth-child(7n+6), :nth-child(7n+7)):not(.mud-selected, .mud-disabled),
+.mud-picker-calendar-week > .mud-day:nth-last-child(-n+2):not(.mud-selected, .mud-disabled) {
+    color: var(--mud-palette-error);
+}
+
+/* Adjacent dates fill the edges of a week, not an entire unused trailing week. */
+.mud-picker-calendar:not(:has(> .mud-day:nth-child(n+36):not(.mud-adjacent-month))) > .mud-day:nth-child(n+36),
+.mud-picker-calendar:not(:has(> .mud-day:nth-child(n+29):not(.mud-adjacent-month))) > .mud-day:nth-child(n+29) {
+    display: none;
+}
+
+.mud-picker-calendar .mud-day.mud-adjacent-month:not(.mud-selected) {
+    opacity: 0.6;
+}
+
+.mud-picker-calendar .mud-day .mud-typography {
+    font-size: var(--clay-font-size);
+}
+
+/* A month can have four, five or six week rows. Keep only the rows it renders. */
+.mud-picker-container .mud-picker-content:has(.mud-picker-calendar-transition) {
+    min-height: 0;
+    justify-content: flex-start;
+}
+
+/* Overlap the entering and leaving slides without taking either out of layout.
+   The visible month determines height and stays fully visible during navigation. */
+.mud-picker-calendar-transition.mud-picker-slide-transition {
+    display: grid;
+    min-height: 0;
+    margin-block-start: 4px;
+    padding-block-end: 6px;
+}
+
+.mud-picker-calendar-transition.mud-picker-slide-transition > * {
+    grid-area: 1 / 1;
+    position: relative;
+    inset: auto;
+    min-width: 0;
+}
+
+.mud-picker-calendar-header-switch .mud-typography,
+.mud-picker-month-container .mud-picker-month,
+.mud-picker-year-container .mud-picker-year {
+    font-size: var(--clay-font-size);
+}
+
+.mud-picker-time-container {
+    align-items: flex-start;
+    height: calc(260px * var(--clay-picker-clock-scale));
+}
+
+.mud-picker-time-container .mud-picker-time-clock {
+    flex: 0 0 260px;
+    transform: scale(var(--clay-picker-clock-scale));
+    transform-origin: top center;
+}
+
+.mud-picker-time-container .mud-picker-time-clock .mud-clock-number {
+    font-size: calc(var(--clay-font-size) / var(--clay-picker-clock-scale));
 }
 
 .mud-dialog.clay-dialog--narrow {
@@ -2432,6 +2635,20 @@ body {
     max-width: min(100%, var(--clay-picker-width));
     margin-top: 0;
     margin-bottom: 0;
+}
+
+/* Reclaim unused outline gutters when both clear and calendar/clock are visible. */
+:is(.clay-date, .clay-time, .clay-filter-value--date) .mud-input.mud-input-outlined.mud-input-adorned-end {
+    padding-inline-end: 4px;
+}
+
+:is(.clay-date, .clay-time, .clay-filter-value--date) .mud-input.mud-input-adorned-end > input.mud-input-root-adorned-end {
+    min-inline-size: 0;
+    padding-inline: 5px 0;
+}
+
+:is(.clay-date, .clay-time, .clay-filter-value--date) .mud-input .mud-input-adornment-end {
+    margin-inline-start: 1px;
 }
 
 .clay-date-time {

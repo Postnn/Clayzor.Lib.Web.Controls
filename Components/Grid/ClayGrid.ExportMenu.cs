@@ -194,6 +194,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         }
         catch (OperationCanceledException) { }
         catch (JSDisconnectedException) { }
+        catch (Microsoft.Data.SqlClient.SqlException) { } // Already reported by DbManager.
         catch (Exception exception)
         {
             ErrorService.ReportOperationFailure("Не удалось получить информацию для печати!", exception);
