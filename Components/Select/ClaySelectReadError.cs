@@ -8,6 +8,9 @@ public enum ClaySelectReadOperation
 
     /// <summary>Восстановление объекта по сохранённому ID.</summary>
     Resolve,
+
+    /// <summary>Проверка выбранного кандидата до подтверждения возврата из внешнего окна.</summary>
+    ExternalResolve,
 }
 
 /// <summary>Контекст ошибки чтения; исходный Exception доступен владельцу для диагностики.</summary>

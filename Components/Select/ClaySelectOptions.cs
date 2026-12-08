@@ -89,7 +89,7 @@ public sealed class ClaySelectOptions
     /// <summary>
     /// Текст состояния без результатов.
     /// </summary>
-    public string NoResultsText { get; set; } = "Ничего не найдено";
+    public string NoResultsText { get; set; } = "Ничего не найдено.";
 
     /// <summary>
     /// Текст предложения уточнить запрос.
