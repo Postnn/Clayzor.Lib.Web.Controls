@@ -638,9 +638,9 @@ public partial class ClayGrid<TEntity> where TEntity : class
         {
             await DynamicSql.ExecuteAsync(Db, deleteSql, new { id = idVal }, withErrorContext: true);
         }
-        catch (SqlException exception)
+        catch (SqlException)
         {
-            ErrorService.ReportOperationFailure("Не удалось удалить запись.", exception);
+            // DbManager already supplied the executed command and failure to ClayErrorBar.
             return;
         }
 

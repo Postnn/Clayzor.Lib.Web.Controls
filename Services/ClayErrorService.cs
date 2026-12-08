@@ -59,13 +59,14 @@ public class ClayErrorService : ISqlErrorHandler
     {
         _exception = exception;
         PresentedInline = false;
-        HasOperationContext = false;
+        HasOperationContext = true;
         _sensitiveValues = [];
         ConnectionString = SanitizeConnectionString(connectionString, _sensitiveValues);
         foreach (var (name, value) in parameters)
             if (IsSensitiveName(name) && value is not null)
                 AddSensitiveValue(value.ToString(), _sensitiveValues);
-        ErrorMessage = GetSqlUserMessage(exception) is { } userMessage ? Redact(userMessage, _sensitiveValues) :
+        var reason = GetSqlUserMessage(exception) ?? GetSqlReason(exception);
+        ErrorMessage = !string.IsNullOrWhiteSpace(reason) ? Redact(reason, _sensitiveValues) :
             DbManager.IsConnectivityError(exception) ? "Нет соединения с базой данных." : "Не удалось выполнить запрос к базе данных.";
         CommandLabels = ["Запрос"];
         CommandTexts = [Redact(commandText, _sensitiveValues)];
@@ -82,9 +83,12 @@ public class ClayErrorService : ISqlErrorHandler
         OnChanged?.Invoke();
     }
 
-    /// <summary>Публикует сообщение операции и сохраняет детали того же SQL-исключения.</summary>
+    /// <summary>Публикует ошибку операции, не переопределяя SQL-контекст из DbManager.</summary>
     public void ReportOperationFailure(string message, Exception exception)
     {
+        if (exception is SqlException)
+            return;
+
         if (!ReferenceEquals(_exception, exception))
         {
             _sensitiveValues = [];
@@ -92,13 +96,11 @@ public class ClayErrorService : ISqlErrorHandler
             CommandLabels = [];
             CommandTexts = [];
             Parameters = [];
-            IsCurrentErrorConnectivity = exception is SqlException sql && DbManager.IsConnectivityError(sql);
+            IsCurrentErrorConnectivity = false;
         }
         PresentedInline = false;
         _exception = exception;
-        var userMessage = exception is SqlException sqlError ? GetSqlUserMessage(sqlError) : null;
-        ErrorMessage = Redact(userMessage is null || message.Contains(userMessage, StringComparison.Ordinal)
-            ? message : $"{message} {userMessage}", _sensitiveValues);
+        ErrorMessage = Redact(message, _sensitiveValues);
         HasError = true;
         HasOperationContext = true;
         ShowDebug = false;
@@ -135,6 +137,21 @@ public class ClayErrorService : ISqlErrorHandler
     {
         var messages = exception.Errors.Cast<SqlError>()
             .Where(error => error.Number >= 50000)
+            .Select(error => error.Message.Trim())
+            .Where(message => message.Length != 0)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return messages.Length == 0 ? null : string.Join(Environment.NewLine, messages);
+    }
+
+    // Keep SQL Server's batch/trigger termination notices in the diagnostic details.
+    private static string? GetSqlReason(SqlException exception)
+    {
+        if (exception.Errors.Count == 0)
+            return exception.Message;
+
+        var messages = exception.Errors.Cast<SqlError>()
+            .Where(error => error.Number is not (3609 or 3621))
             .Select(error => error.Message.Trim())
             .Where(message => message.Length != 0)
             .Distinct(StringComparer.Ordinal)

@@ -61,7 +61,18 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
     /// <summary>
     /// Доступное описание ошибки валидации.
     /// </summary>
-    protected string? ValidationMessage => HasErrors ? GetErrorText() : null;
+    protected string? ValidationMessage
+    {
+        get
+        {
+            if (!HasErrors)
+                return null;
+
+            var message = GetErrorText();
+            return ResolvedOptions.SuppressRequiredMessage && Required && !HasValue(Value) &&
+                string.Equals(message, RequiredError, StringComparison.Ordinal) ? null : message;
+        }
+    }
 
     /// <summary>
     /// Выбранный идентификатор и источник истины компонента. Только <see langword="null"/>

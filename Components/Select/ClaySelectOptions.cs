@@ -62,6 +62,9 @@ public sealed class ClaySelectOptions
     /// </summary>
     public string RequiredError { get; set; } = "Выберите значение";
 
+    /// <summary>Не показывать стандартное сообщение обязательности, если форма выводит свою подсказку. Проверка остаётся активной.</summary>
+    public bool SuppressRequiredMessage { get; set; }
+
     /// <summary>
     /// Отключает взаимодействие с компонентом и все способы изменения значения.
     /// </summary>
