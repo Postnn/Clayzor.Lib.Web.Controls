@@ -757,31 +757,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
             // NotifyQueryChanged собирает query без ExpandedGroups (в статике их владелец — страница).
             query.ExpandedGroups = _dynamicExpandedGroups;
 
-            var dp = new DynamicParameters();
-
-            // Быстрый поиск: строим WHERE с учётом типов колонок, CAST/CONVERT и ESCAPE
-            string? searchWhere = null;
-            if (_opt.SearchColumns is { Length: > 0 } && !string.IsNullOrWhiteSpace(query.SearchText))
-            {
-                var escapedText = EscapeLikePattern(query.SearchText);
-                dp.Add("q", $"%{escapedText}%");
-
-                var colByName = _dynamicCols.ToDictionary(c => c.Column, c => c, StringComparer.OrdinalIgnoreCase);
-                var exprs = _opt.SearchColumns
-                    .Select(col => colByName.TryGetValue(col, out var def)
-                        ? BuildSearchLikeExpr(col, def.Type, def.Format)
-                        : $"{col} LIKE @q ESCAPE '\\'")
-                    .ToList();
-                searchWhere = exprs.Count > 0 ? $"({string.Join(" OR ", exprs)})" : null;
-            }
-            else if (!string.IsNullOrWhiteSpace(query.SearchText))
-            {
-                // Строка поиска есть, но SearchColumns пуст — убираем условие поиска
-                query.SearchText = null;
-            }
-
-            var filterWhere = BuildDynamicFilter(query.CompositeFilter, dp);
-            var where       = ClayDataQuery.CombineWhere(searchWhere, filterWhere);
+            if (_opt.SearchColumns is not { Length: > 0 }) query.SearchText = null;
+            var (where, dp) = BuildDynamicReadWhere(query);
 
             if (query.GroupEnabled && query.GroupColumns.Count > 0)
                 await LoadDynamicGroupedData(query, where, dp);
@@ -791,6 +768,30 @@ public partial class ClayGrid<TEntity> where TEntity : class
             // Сохраняем состояние после каждой загрузки данных
             await SaveDynamicState();
         });
+    }
+
+    private (string? Where, DynamicParameters Params) BuildDynamicReadWhere(ClayDataQuery query)
+    {
+        var dp = new DynamicParameters();
+
+        // Быстрый поиск: строим WHERE с учётом типов колонок, CAST/CONVERT и ESCAPE
+        string? searchWhere = null;
+        if (_opt.SearchColumns is { Length: > 0 } && !string.IsNullOrWhiteSpace(query.SearchText))
+        {
+            var escapedText = EscapeLikePattern(query.SearchText);
+            dp.Add("q", $"%{escapedText}%");
+
+            var colByName = _dynamicCols.ToDictionary(c => c.Column, c => c, StringComparer.OrdinalIgnoreCase);
+            var exprs = _opt.SearchColumns
+                .Select(col => colByName.TryGetValue(col, out var def)
+                    ? BuildSearchLikeExpr(col, def.Type, def.Format)
+                    : $"{col} LIKE @q ESCAPE '\\'")
+                .ToList();
+            searchWhere = exprs.Count > 0 ? $"({string.Join(" OR ", exprs)})" : null;
+        }
+
+        var filterWhere = BuildDynamicFilter(query.CompositeFilter, dp);
+        return (ClayDataQuery.CombineWhere(searchWhere, filterWhere), dp);
     }
 
     /// <summary>Плоский режим: страница строк без группировки.</summary>
