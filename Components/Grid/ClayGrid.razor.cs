@@ -442,6 +442,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
     private async Task OpenColumnSettings()
     {
+        var definition = _dynamicDef;
         _columnOrderSnapshot = [.._columnOrder];
 
         var items = BuildColumnSettingsItems();
@@ -460,6 +461,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         };
         var dialog = await DialogService.ShowExAsync<ClayColumnSettingsDialog>("Настройка колонок", parameters, options);
         var result = await dialog.Result;
+        if (!ReferenceEquals(definition, _dynamicDef)) return;
         if (result is not null && !result.Canceled && result.Data is List<ColumnSettingsItem> updatedItems)
         {
             // Снапшоты для определения, изменилось ли что-то кроме быстрого поиска

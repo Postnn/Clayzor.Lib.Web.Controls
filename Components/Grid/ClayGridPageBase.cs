@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Clayzor.Lib.DALC;
 using Clayzor.Lib.Entities;
 using Clayzor.Lib.Web.Controls.Components.Filter;
@@ -298,7 +298,7 @@ public abstract partial class ClayGridPageBase<T> : ComponentBase, IClayGridData
             ) t
             """;
 
-        var distinctCount = (await Db.QueryAsync<int>(countSql, dp)).FirstOrDefault();
+        var distinctCount = (await Db.QueryRequiredAsync<int>(countSql, dp)).FirstOrDefault();
 
         // Шаг 5 — HasBlanks (один раз, дешёвый EXISTS)
         var hasBlanks = await CheckHasBlanksAsync(selectSql, bracketedCol, where, dp, isText);
@@ -315,7 +315,7 @@ public abstract partial class ClayGridPageBase<T> : ComponentBase, IClayGridData
             """;
 
         dp.Add("lim", limit);
-        var rows     = await Db.QueryAsync<dynamic>(valuesSql, dp);
+        var rows     = await Db.QueryRequiredAsync<dynamic>(valuesSql, dp);
         var rawValues = ((IEnumerable<dynamic>)rows)
             .Select(r => (object?)((IDictionary<string, object>)r)["v"])
             .Select(v => v is DBNull ? null : v)
@@ -542,7 +542,7 @@ public abstract partial class ClayGridPageBase<T> : ComponentBase, IClayGridData
             ) THEN 1 ELSE 0 END
             """;
 
-        var result = await Db.QueryAsync<int>(sql, dp);
+        var result = await Db.QueryRequiredAsync<int>(sql, dp);
         return result.FirstOrDefault() == 1;
     }
 

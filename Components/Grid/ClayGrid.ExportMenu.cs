@@ -65,6 +65,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <returns>Список колонок или null, если операция отменена.</returns>
     private async Task<IReadOnlyList<ClayColumnMeta>?> ResolveExportColumnsAsync(string contextLabel)
     {
+        var definition = _dynamicDef;
         // 1. Спросить пользователя
         var promptParams = new DialogParameters<ClayColumnSettingsPromptDialog>
         {
@@ -80,7 +81,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             "Выбор колонок", promptParams, promptOptions);
         var promptResult = await promptDialog.Result;
 
-        if (promptResult is null || promptResult.Canceled)
+        if (promptResult is null || promptResult.Canceled || !ReferenceEquals(definition, _dynamicDef))
             return null;
 
         // 2. «Как на странице»
@@ -113,7 +114,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
             title, settingsParams, settingsOptions);
         var settingsResult = await settingsDialog.Result;
 
-        if (settingsResult is null || settingsResult.Canceled || settingsResult.Data is not List<ColumnSettingsItem> updatedItems)
+        if (settingsResult is null || settingsResult.Canceled || !ReferenceEquals(definition, _dynamicDef) ||
+            settingsResult.Data is not List<ColumnSettingsItem> updatedItems)
             return null;
 
         // Построить результат в порядке, заданном пользователем
@@ -209,6 +211,11 @@ public partial class ClayGrid<TEntity> where TEntity : class
         if (!_opt.Dynamic && DataLoader is null) return;
         var columns = await ResolveExportColumnsAsync("выгрузки в Excel (текущая страница)");
         if (columns is null) return;
+        if (columns.Count == 0)
+        {
+            Snackbar.Add("Не выбраны колонки для выгрузки.", Severity.Warning);
+            return;
+        }
 
         await RunBusyAsync("Выгрузка в Excel…", async () =>
         {
@@ -233,6 +240,11 @@ public partial class ClayGrid<TEntity> where TEntity : class
         if (!_opt.Dynamic && DataLoader is null) return;
         var columns = await ResolveExportColumnsAsync("выгрузки в Excel (все данные)");
         if (columns is null) return;
+        if (columns.Count == 0)
+        {
+            Snackbar.Add("Не выбраны колонки для выгрузки.", Severity.Warning);
+            return;
+        }
 
         await RunBusyAsync("Выгрузка в Excel…", async () =>
         {
@@ -258,6 +270,11 @@ public partial class ClayGrid<TEntity> where TEntity : class
         if (_selectedIds.Count == 0) return;
         var columns = await ResolveExportColumnsAsync("выгрузки в Excel (выбранные записи)");
         if (columns is null) return;
+        if (columns.Count == 0)
+        {
+            Snackbar.Add("Не выбраны колонки для выгрузки.", Severity.Warning);
+            return;
+        }
 
         await RunBusyAsync("Выгрузка в Excel…", async () =>
         {
