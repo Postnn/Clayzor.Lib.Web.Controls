@@ -1,0 +1,27 @@
+@if (!string.IsNullOrWhiteSpace(Text))
+{
+    <div>
+        <button type="button" class="clay-error-details" aria-expanded="@(_open ? "true" : "false")"
+                @onclick="() => _open = !_open">@(_open ? "Скрыть детали" : "Детали ошибки")</button>
+        @if (_open)
+        {
+            <pre class="clay-error-sql clay-grid-error-text">@Text</pre>
+        }
+    </div>
+}
+
+@code {
+    private string? _previous;
+    private bool _open;
+
+    /// <summary>Очищенные технические сведения о текущем сбое.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (!string.Equals(_previous, Text, StringComparison.Ordinal))
+            _open = false;
+        _previous = Text;
+    }
+}

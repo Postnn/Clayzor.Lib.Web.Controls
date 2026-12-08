@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Clayzor.Lib.DALC;
 using Microsoft.Data.SqlClient;
 
@@ -12,9 +13,13 @@ namespace Clayzor.Lib.Web.Controls;
 public class ClayErrorService : ISqlErrorHandler
 {
     private Exception? _exception;
+    private List<string> _sensitiveValues = [];
 
     /// <summary>Тип, сообщение и стек исключения для раскрываемых деталей.</summary>
-    public string? ExceptionDetails => _exception?.ToString();
+    public string? ExceptionDetails => _exception is null ? null : Redact(_exception.ToString(), _sensitiveValues);
+
+    /// <summary>То же исключение уже показано в его компоненте со сведениями и повтором.</summary>
+    public bool PresentedInline { get; private set; }
 
     /// <summary>Показывать детали операции также при сбое соединения.</summary>
     public bool HasOperationContext { get; private set; }
@@ -22,10 +27,10 @@ public class ClayErrorService : ISqlErrorHandler
     /// <summary>Есть ли активная ошибка для отображения.</summary>
     public bool HasError { get; private set; }
 
-    /// <summary>Текст ошибки (ex.Message).</summary>
+    /// <summary>Читаемая сводка ошибки без учетных данных.</summary>
     public string ErrorMessage { get; private set; } = string.Empty;
 
-    /// <summary>Строка подключения к БД.</summary>
+    /// <summary>Диагностические сведения подключения без учетных данных.</summary>
     public string ConnectionString { get; private set; } = string.Empty;
 
     /// <summary>Подписи SQL-команд.</summary>
@@ -53,12 +58,19 @@ public class ClayErrorService : ISqlErrorHandler
     public void HandleSqlError(SqlException exception, string connectionString, string commandText, IReadOnlyList<(string Name, object? Value)> parameters)
     {
         _exception = exception;
+        PresentedInline = false;
         HasOperationContext = false;
-        ConnectionString = connectionString;
-        ErrorMessage = exception.Message;
+        _sensitiveValues = [];
+        ConnectionString = SanitizeConnectionString(connectionString, _sensitiveValues);
+        foreach (var (name, value) in parameters)
+            if (IsSensitiveName(name) && value is not null)
+                AddSensitiveValue(value.ToString(), _sensitiveValues);
+        ErrorMessage = exception.Number >= 50000 ? Redact(exception.Message, _sensitiveValues) :
+            DbManager.IsConnectivityError(exception) ? "Нет соединения с базой данных." : "Не удалось выполнить запрос к базе данных.";
         CommandLabels = ["Запрос"];
-        CommandTexts = [commandText];
-        Parameters = parameters.ToList();
+        CommandTexts = [Redact(commandText, _sensitiveValues)];
+        Parameters = parameters.Select(p => (p.Name, IsSensitiveName(p.Name) ? (object?)"***" :
+            p.Value is string text ? Redact(text, _sensitiveValues) : p.Value)).ToList();
         ShowDebug = false;
         HasError = true;
 
@@ -75,24 +87,104 @@ public class ClayErrorService : ISqlErrorHandler
     {
         if (!ReferenceEquals(_exception, exception))
         {
+            _sensitiveValues = [];
+            ConnectionString = string.Empty;
             CommandLabels = [];
             CommandTexts = [];
             Parameters = [];
             IsCurrentErrorConnectivity = exception is SqlException sql && DbManager.IsConnectivityError(sql);
         }
-        ConnectionString = string.Empty;
+        PresentedInline = false;
         _exception = exception;
-        ErrorMessage = message;
+        ErrorMessage = Redact(message, _sensitiveValues);
         HasError = true;
         HasOperationContext = true;
         ShowDebug = false;
         OnChanged?.Invoke();
     }
 
+    /// <summary>Передаёт диагностику в локальное сообщение, не дублируя это же исключение общей панелью.</summary>
+    public string PresentInline(Exception exception, string connectionString = "")
+    {
+        var matches = HasError && ReferenceEquals(exception, _exception);
+        var sensitiveValues = matches ? _sensitiveValues : [];
+        var connection = matches ? ConnectionString : SanitizeConnectionString(connectionString, sensitiveValues);
+        var details = new List<string> { $"Ошибка: {Redact(exception.Message, sensitiveValues)}" };
+        if (connection.Length != 0)
+            details.Add($"Строка подключения: {connection}");
+        if (matches)
+        {
+            details.AddRange(CommandTexts.Select(command => $"SQL: {command}"));
+            if (Parameters.Count > 0)
+                details.Add("Параметры: " + string.Join(", ", Parameters.Select(p => $"{p.Name} = {p.Value ?? "NULL"}")));
+        }
+        details.Add(Redact(exception.ToString(), sensitiveValues));
+        if (matches)
+        {
+            PresentedInline = true;
+            ShowDebug = false;
+            OnChanged?.Invoke();
+        }
+        return string.Join(Environment.NewLine, details);
+    }
+
+    internal static string SanitizeConnectionString(string value) => SanitizeConnectionString(value, []);
+
+    private static string SanitizeConnectionString(string value, List<string> sensitiveValues)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        try
+        {
+            var builder = new DbConnectionStringBuilder { ConnectionString = value };
+            var safeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "server", "data source", "address", "addr", "network address", "database", "initial catalog",
+                "integrated security", "trusted_connection", "encrypt", "trustservercertificate",
+            };
+            var changed = false;
+            foreach (var key in builder.Keys.Cast<string>().ToArray())
+            {
+                if (safeKeys.Contains(key)) continue;
+                AddSensitiveValue(builder[key]?.ToString(), sensitiveValues);
+                builder[key] = "***";
+                changed = true;
+            }
+            return changed ? builder.ConnectionString : value;
+        }
+        catch (ArgumentException) { return "***"; }
+    }
+
+    private static bool IsSensitiveName(string name)
+    {
+        var key = string.Concat(name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        return key.Contains("password") || key.Contains("passwd") || key.Contains("парол") || key.Contains("secret") ||
+            key.Contains("token") || key.Contains("apikey") || key.Contains("apicode") || key.Contains("credential") ||
+            key.Contains("authorization") || key is "pwd" or "uid" or "userid";
+    }
+
+    private static void AddSensitiveValue(string? value, List<string> values)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !values.Contains(value, StringComparer.Ordinal))
+            values.Add(value);
+    }
+
+    private static string Redact(string value, IEnumerable<string> secrets)
+    {
+        foreach (var secret in secrets.OrderByDescending(item => item.Length))
+            value = value.Replace(secret, "***", StringComparison.Ordinal);
+        return value;
+    }
+
     /// <summary>Скрывает баннер ошибки.</summary>
     public void Clear()
     {
         _exception = null;
+        _sensitiveValues = [];
+        PresentedInline = false;
+        ConnectionString = string.Empty;
+        CommandLabels = [];
+        CommandTexts = [];
+        Parameters = [];
         HasOperationContext = false;
         HasError = false;
         ErrorMessage = string.Empty;

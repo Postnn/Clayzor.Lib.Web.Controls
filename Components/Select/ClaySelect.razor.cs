@@ -395,8 +395,7 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
                 !EqualityComparer<TValue?>.Default.Equals(Value, requestedValue) ||
                 !ReferenceEquals(source, DataSource))
                 return;
-            _readError = new ClaySelectReadError(ClaySelectReadOperation.Resolve, ex, null);
-            await ReadError.InvokeAsync(_readError);
+            await PublishReadErrorAsync(new ClaySelectReadError(ClaySelectReadOperation.Resolve, ex, null));
             return;
         }
 

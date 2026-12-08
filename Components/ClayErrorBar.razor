@@ -3,13 +3,13 @@
 
 @inject ClayErrorService ErrorService
 
-@if (ErrorService.HasError && (!ErrorService.IsCurrentErrorConnectivity || ErrorService.HasOperationContext))
+@if (ErrorService.HasError && !ErrorService.PresentedInline && (!ErrorService.IsCurrentErrorConnectivity || ErrorService.HasOperationContext))
 {
     <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="clay-error-bar mb-4">
         <div class="clay-error-bar__header">
             <span class="clay-error-bar__message">@ErrorService.ErrorMessage</span>
             <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
-                           Class="clay-error-bar__close" OnClick="() => Close()" />
+                           Class="clay-error-bar__close" aria-label="Закрыть сообщение об ошибке" OnClick="() => Close()" />
         </div>
 
         <button type="button" class="clay-error-details" aria-expanded="@(ErrorService.ShowDebug ? "true" : "false")" @onclick="() => ToggleDetails()">
@@ -69,8 +69,10 @@
 @code {
     protected override void OnInitialized()
     {
-        ErrorService.OnChanged += StateHasChanged;
+        ErrorService.OnChanged += OnErrorChanged;
     }
+
+    private void OnErrorChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void ToggleDetails()
     {
@@ -85,6 +87,6 @@
 
     public void Dispose()
     {
-        ErrorService.OnChanged -= StateHasChanged;
+        ErrorService.OnChanged -= OnErrorChanged;
     }
 }
