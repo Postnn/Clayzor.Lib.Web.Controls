@@ -1,28 +1,46 @@
 <MudDialog DefaultFocus="DefaultFocus.FirstChild">
-    <TitleContent>Несохранённые изменения</TitleContent>
+    <TitleContent>@Title</TitleContent>
     <DialogContent>
-        <MudText>Изменения ещё не сохранены. Выберите, что сделать с ними.</MudText>
+        <MudText>@Message</MudText>
     </DialogContent>
     <DialogActions>
         <ClayToolbarButton Options="ContinueOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.Continue))" />
         <ClayToolbarButton Options="CloseOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.CloseWithoutSaving))" />
-        <ClayToolbarButton Options="ResetOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.ResetAndStay))" />
+        @if (AllowReset)
+        {
+            <ClayToolbarButton Options="ResetOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.ResetAndStay))" />
+        }
     </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance? Dialog { get; set; }
 
+    /// <summary>Заголовок вопроса в контексте вызывающей формы.</summary>
+    [Parameter] public string Title { get; set; } = "Несохранённые изменения";
+
+    /// <summary>Краткое объяснение перед выбором действия.</summary>
+    [Parameter] public string Message { get; set; } = "Изменения ещё не сохранены. Выберите, что сделать с ними.";
+
+    /// <summary>Подпись продолжения работы без применения отмены.</summary>
+    [Parameter] public string ContinueText { get; set; } = "Продолжить редактирование";
+
+    /// <summary>Подпись закрытия или отмены без записи.</summary>
+    [Parameter] public string CloseText { get; set; } = "Закрыть без сохранения";
+
     /// <summary>Подпись действия сброса для редактора существующей записи или режима создания.</summary>
     [Parameter] public string ResetText { get; set; } = "Отменить мои изменения и загрузить из БД";
 
-    private static readonly ClayToolbarButtonOptions ContinueOptions = new()
+    /// <summary>Может ли вызывающая форма выполнить сброс и остаться открытой.</summary>
+    [Parameter] public bool AllowReset { get; set; } = true;
+
+    private ClayToolbarButtonOptions ContinueOptions => new()
     {
-        Text = "Продолжить редактирование", Variant = Variant.Filled, Color = Color.Primary,
+        Text = ContinueText, Variant = Variant.Filled, Color = Color.Primary,
     };
-    private static readonly ClayToolbarButtonOptions CloseOptions = new()
+    private ClayToolbarButtonOptions CloseOptions => new()
     {
-        Text = "Закрыть без сохранения", Color = Color.Error,
+        Text = CloseText, Color = Color.Error,
     };
     private ClayToolbarButtonOptions ResetOptions => new() { Text = ResetText };
 
