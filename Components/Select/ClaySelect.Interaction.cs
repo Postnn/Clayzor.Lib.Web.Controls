@@ -17,6 +17,17 @@ public partial class ClaySelect<TItem, TValue>
     private TItem? _itemBeforeEdit;
     private TValue? _valueBeforeEdit;
     private bool _hasEditBackup;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+    private string? _readErrorDetails;
+
+    private async Task PublishReadErrorAsync(ClaySelectReadError error)
+    {
+        _readError = error;
+        var errors = Services.GetService(typeof(ClayErrorService)) as ClayErrorService ?? new ClayErrorService();
+        _readErrorDetails = errors.PresentInline(error.Exception);
+        await ReadError.InvokeAsync(error);
+    }
+
     private ClaySelectReadError? _readError;
 
     /// <summary>
@@ -202,7 +213,7 @@ public partial class ClaySelect<TItem, TValue>
         _open = false;
         _activeIndex = -1;
         Touched = true;
-        if (IsMutable)
+        if (IsMutable && !HasReadError)
             await SearchAsync(searchText, true, false);
         if (_hasEditBackup && Value is null && string.IsNullOrWhiteSpace(_text))
         {
@@ -362,8 +373,7 @@ public partial class ClaySelect<TItem, TValue>
                     {
                         if (!Current()) return;
 
-                        _readError = new ClaySelectReadError(ClaySelectReadOperation.ExternalResolve, ex, null);
-                        await ReadError.InvokeAsync(_readError);
+                        await PublishReadErrorAsync(new ClaySelectReadError(ClaySelectReadOperation.ExternalResolve, ex, null));
                         if (!Current()) return;
                         StateHasChanged();
                         decision = ClaySelectReturnDecision.Rejected;
@@ -512,8 +522,7 @@ public partial class ClaySelect<TItem, TValue>
             if (!IsCurrentSearch(version, cts))
                 return;
             _open = false;
-            _readError = new ClaySelectReadError(ClaySelectReadOperation.Search, ex, searchText);
-            await ReadError.InvokeAsync(_readError);
+            await PublishReadErrorAsync(new ClaySelectReadError(ClaySelectReadOperation.Search, ex, searchText));
             return;
         }
         finally

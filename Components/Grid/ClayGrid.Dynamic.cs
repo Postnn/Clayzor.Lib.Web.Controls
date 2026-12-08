@@ -714,31 +714,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     private void ShowDynamicLoadError(SqlException exception)
     {
         _dynamicError = $"Не удалось загрузить данные запроса {_opt.Title} #{_dynamicGridId}.";
-        _dynamicErrorDetails = $"Ошибка: {exception.Message}\n" +
-            $"Строка подключения: {MaskConnectionStringPassword(Db.ConnectionString)}\n{exception}";
-    }
-
-    internal static string MaskConnectionStringPassword(string connectionString)
-    {
-        if (string.IsNullOrWhiteSpace(connectionString)) return string.Empty;
-        if (!System.Text.RegularExpressions.Regex.IsMatch(
-                connectionString, @"(?i)(?:^|;)\s*(?:password|pwd)\s*="))
-            return connectionString;
-        try
-        {
-            var builder = new SqlConnectionStringBuilder(connectionString);
-            var passwordKeys = builder.Keys.Cast<string>()
-                .Where(key => string.Equals(key, "Password", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(key, "Pwd", StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            foreach (var key in passwordKeys) builder[key] = "***";
-            return builder.ConnectionString;
-        }
-        catch (ArgumentException)
-        {
-            return System.Text.RegularExpressions.Regex.Replace(
-                connectionString, @"(?i)((?:password|pwd)\s*=\s*)[^;]*", "$1***");
-        }
+        _dynamicErrorDetails = ErrorService.PresentInline(exception, Db.ConnectionString);
     }
 
     private async Task RetryDynamicAsync()
