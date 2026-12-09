@@ -673,8 +673,13 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
     Task IClayGrid.AddGroupAsync(string sqlName)  => AddGroupColumn(sqlName);
 
-    Task IClayGrid.AddFilterAsync(string sqlName)
-        => OpenFilterDialog(sqlName, _columnBySqlName.TryGetValue(sqlName, out var m) ? m.DisplayName : sqlName);
+    async Task IClayGrid.AddFilterAsync(string sqlName)
+    {
+        if (!_filterTrayExpanded)
+            await ToggleFilterTray();
+
+        await OpenFilterDialog(sqlName, _columnBySqlName.TryGetValue(sqlName, out var m) ? m.DisplayName : sqlName);
+    }
 
     void IClayGrid.RegisterColumnInOrder(int columnId)
     {
