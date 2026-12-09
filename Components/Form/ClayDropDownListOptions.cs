@@ -7,5 +7,5 @@ public sealed class ClayDropDownListOptions : ClayInputOptions
     public string? Placeholder { get; set; }
 
     /// <summary>После подтверждения выбора переводит фокус внутри активной области формы.</summary>
-    public bool AdvanceFocusOnSelection { get; set; }
+    public bool AdvanceFocusOnSelection { get; set; } = true;
 }

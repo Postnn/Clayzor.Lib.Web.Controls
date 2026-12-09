@@ -50,7 +50,6 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
     // Ошибка инициализации динамического режима
     private string? _dynamicError;
-    private string? _dynamicErrorDetails;
 
     /// <summary>Читает смещение клиента; после недоступного JS повторяется на следующем render.</summary>
     private async Task InitClientOffset()
@@ -142,10 +141,10 @@ public partial class ClayGrid<TEntity> where TEntity : class
             await InitDynamicMode();
             _currentDynamicKey = key;   // только после normal completion (CGFR1.1)
         }
-        catch (SqlException exception)
+        catch (SqlException)
         {
             _currentDynamicKey = null;
-            ShowDynamicLoadError(exception);
+            ShowDynamicLoadError();
         }
         catch
         {
@@ -190,7 +189,6 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         // ── Ошибка (CGFR1 §12) ──
         _dynamicError = null;
-        _dynamicErrorDetails = null;
 
         // ── Shared-режим ──
         _isSharedMode = false;
@@ -636,7 +634,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         try
         {
-            await DynamicSql.ExecuteAsync(Db, deleteSql, new { id = idVal }, withErrorContext: true);
+            await DynamicSql.ExecuteAsync(Db, deleteSql, new { id = idVal });
         }
         catch (SqlException)
         {
@@ -705,23 +703,21 @@ public partial class ClayGrid<TEntity> where TEntity : class
         {
             await LoadDynamicDataCore(query);
         }
-        catch (SqlException exception)
+        catch (SqlException)
         {
-            ShowDynamicLoadError(exception);
+            ShowDynamicLoadError();
         }
     }
 
-    private void ShowDynamicLoadError(SqlException exception)
+    private void ShowDynamicLoadError()
     {
         _dynamicError = $"Не удалось загрузить данные запроса {_opt.Title} #{_dynamicGridId}.";
-        _dynamicErrorDetails = ErrorService.PresentInline(exception, Db.ConnectionString);
     }
 
     private async Task RetryDynamicAsync()
     {
         _currentDynamicKey = null;
         _dynamicError = null;
-        _dynamicErrorDetails = null;
         await OnParametersSetAsync();
         await InvokeAsync(StateHasChanged);
     }

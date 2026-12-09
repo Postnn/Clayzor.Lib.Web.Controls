@@ -1,4 +1,5 @@
 const scopeSelector = "[data-clay-edit-scope]";
+const fallbackScopeSelector = ".clay-entity-form-content, .mud-dialog-content";
 const modalSelector = '.mud-dialog-container, [aria-modal="true"]';
 const editorSelector = 'input, textarea, select, [contenteditable="true"], [data-clay-focus-editor]';
 const unavailableSelector = '[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"], .mud-disabled';
@@ -46,6 +47,10 @@ document.addEventListener("keydown", event => {
         event.preventDefault();
     if (!isPlainEnter(event) || !event.isTrusted || event.repeat)
         return;
+    const fallback = editorScope(event.target);
+    if (fallback && !fallback.matches(scopeSelector))
+        onKeyDown(fallback, scopeState(fallback), event);
+
     const input = event.target?.closest?.(popupPickerSelector);
     if (input?.tagName === "INPUT") {
         const popup = openPickerPaper(input.getAttribute("data-clay-picker-key"));
@@ -100,8 +105,25 @@ function isActiveScope(root) {
     return (modals.at(-1) ?? null) === modalFor(root);
 }
 
+function editorScope(element) {
+    const explicit = element?.closest(scopeSelector);
+    if (explicit && modalFor(explicit) === modalFor(element)) return explicit;
+    const fallback = element?.closest(fallbackScopeSelector);
+    return fallback && modalFor(fallback) === modalFor(element) ? fallback : null;
+}
+
+function scopeState(root) {
+    if (!root) return null;
+    let state = scopes.get(root);
+    if (!state && !root.matches(scopeSelector)) {
+        state = { ready: true, advanceOnEnter: true, epoch: 0 };
+        scopes.set(root, state);
+    }
+    return state;
+}
+
 function isEditor(root, element) {
-    return root !== null && element.closest(scopeSelector) === root &&
+    return root !== null && editorScope(element) === root &&
         !element.closest("[data-clay-editor-exclude]") &&
         modalFor(element) === modalFor(root) &&
         visible(element) &&
@@ -128,10 +150,19 @@ export function captureSelectionAdvance(origin) {
     return captureSelection(origin);
 }
 
+export function captureSelectionById(id) {
+    return captureSelection(document.getElementById(id));
+}
+
+export function completeSelectionById(inputId, request) {
+    const origin = document.getElementById(inputId);
+    return origin ? completeSelectionAdvance(origin, request) : false;
+}
+
 function captureSelection(origin, nativeList = null) {
-    const root = origin?.closest(scopeSelector);
-    const state = scopes.get(root);
-    if (!state?.ready || !state.advanceOnEnter || !isEditor(root, origin) || !isActiveScope(root) ||
+    const root = editorScope(origin);
+    const state = scopeState(root);
+    if (!state?.ready || !isEditor(root, origin) || !isActiveScope(root) ||
         !ownsSelectionFocus(origin, nativeList))
         return null;
     const lease = { id: ++selectionId, root, state, epoch: state.epoch, focusGeneration, nativeList };
@@ -174,7 +205,7 @@ function findNativePicker(key) {
 function findEditor(selector, attribute, key) {
     return Array.from(document.querySelectorAll(selector))
         .find(element => element.getAttribute(attribute) === key &&
-            isEditor(element.closest(scopeSelector), element));
+            isEditor(editorScope(element), element));
 }
 
 export function claimNativeSelectionAdvance(key, alreadySelected = false) {
@@ -215,7 +246,7 @@ export function completeTextEntry(key, id) {
 function popupField(key) {
     return Array.from(document.querySelectorAll(popupPickerSelector))
         .find(element => element.tagName === "INPUT" && element.getAttribute("data-clay-picker-key") === key &&
-            isEditor(element.closest(scopeSelector), element));
+            isEditor(editorScope(element), element));
 }
 
 function openPickerPaper(key) {
@@ -228,9 +259,9 @@ function capturePopupSelection(paper) {
     const key = paper?.getAttribute("data-clay-picker-key");
     if (!key || openPickerPaper(key) !== paper) return;
     const origin = popupField(key);
-    const root = origin?.closest(scopeSelector);
-    const state = scopes.get(root);
-    if (!state?.ready || !state.advanceOnEnter || !isActiveScope(root) ||
+    const root = editorScope(origin);
+    const state = scopeState(root);
+    if (!state?.ready || !isActiveScope(root) ||
         !ownsSelectionFocus(origin, paper))
         return;
     popupSelections.set(origin, { id: ++selectionId, root, state, epoch: state.epoch,
@@ -279,6 +310,17 @@ function onKeyDown(root, state, event) {
         return;
 
     const origin = event.target;
+    if ((origin.getAttribute("role") === "checkbox" || origin.tagName === "INPUT" && origin.type === "checkbox") &&
+        isEditor(root, origin) && isActiveScope(root)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) {
+            const fields = editors(root);
+            fields[fields.indexOf(origin) + 1]?.focus();
+        }
+        return;
+    }
+
     if (origin.tagName !== "INPUT" || !plainInputTypes.has(origin.type) ||
         !isEditor(root, origin) || !isActiveScope(root) ||
         origin.closest('[data-clay-enter-native], [data-clay-focus-editor], [role="combobox"], .clay-select, .mud-picker'))
@@ -389,7 +431,7 @@ export function restoreDialogReturn(root, id) {
     requestAnimationFrame(restore);
 }
 
-export function update(root, ready, advanceOnEnter) {
+export function update(root, ready, advanceOnEnter, focusOnReady = true) {
     if (!root?.isConnected)
         return;
 
@@ -405,7 +447,7 @@ export function update(root, ready, advanceOnEnter) {
         state.epoch++;
     state.ready = ready;
     state.advanceOnEnter = advanceOnEnter;
-    if (ready && !state.initialHandled && !state.frame)
+    if (focusOnReady && ready && !state.initialHandled && !state.frame)
         scheduleInitialFocus(root, state);
 }
 

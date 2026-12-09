@@ -54,7 +54,7 @@
     /// <summary>Размещение подписи над полем или слева от него.</summary>
     [Parameter] public ClayLabelPlacement LabelPlacement { get; set; } = ClayLabelPlacement.Above;
     /// <summary>После подтверждения выбора переводит фокус внутри активной области формы.</summary>
-    [Parameter] public bool AdvanceFocusOnSelection { get; set; }
+    [Parameter] public bool AdvanceFocusOnSelection { get; set; } = true;
 
     /// <inheritdoc />
     protected override void OnInitialized() => _focus = new(JS);

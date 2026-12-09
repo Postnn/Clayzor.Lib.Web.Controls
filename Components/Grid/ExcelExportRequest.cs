@@ -1,3 +1,5 @@
+using Clayzor.Lib.Web.Controls.Themes;
+
 namespace Clayzor.Lib.Web.Controls.Components.Grid;
 
 /// <summary>
@@ -8,6 +10,9 @@ public sealed record ExcelExportRequest
 {
     /// <summary>Режим выгрузки: текущая страница, выбранные записи, все данные.</summary>
     public ExcelExportMode Mode { get; init; }
+
+    /// <summary>Тема грида в момент подтверждения выгрузки.</summary>
+    public ClayThemePreference Theme { get; init; }
 
     /// <summary>Заголовок грида — первая строка Excel.</summary>
     public string Title { get; init; } = "";

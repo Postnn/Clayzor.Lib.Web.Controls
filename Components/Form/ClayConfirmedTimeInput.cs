@@ -1,5 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 using MudBlazor;
 using MudBlazor.Extensions;
 
@@ -8,6 +10,19 @@ namespace Clayzor.Lib.Web.Controls.Components.Form;
 /// <summary>Часы с уведомлением после штатного подтверждения выбора.</summary>
 public sealed class ClayConfirmedTimeInput : MudTimePicker
 {
+    [Inject] private IJSRuntime JS { get; set; } = null!;
+
+    /// <inheritdoc />
+    protected override async Task OnHandleKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (!Open && Editable && !GetDisabledState() && !GetReadOnlyState() &&
+            args.Key is "Enter" or "NumpadEnter" && !args.CtrlKey && !args.AltKey && !args.MetaKey && !args.ShiftKey &&
+            await ClayEditorFocusClient.TryCommitTextByIdAsync(JS, InputId, Text, raw => SetTextAsync(raw, true),
+                () => Time is not null && !HasErrors && !GetDisabledState() && !GetReadOnlyState()))
+            return;
+        await base.OnHandleKeyDownAsync(args);
+    }
+
     /// <summary>Время после завершения штатного подтверждения.</summary>
     [Parameter] public EventCallback<TimeSpan?> Submitted { get; set; }
 

@@ -9,7 +9,9 @@
     </TitleContent>
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_isValid">
-            @ChildContent
+            <Clayzor.Lib.Web.Controls.Components.Form.ClayEditorFocusScope Label="@Title" Ready="@(!_saving && !_deleting)" FocusOnReady="false" PreserveLayout="true" AdvanceOnEnter="true">
+                @ChildContent
+            </Clayzor.Lib.Web.Controls.Components.Form.ClayEditorFocusScope>
         </MudForm>
     </DialogContent>
     <DialogActions>

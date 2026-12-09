@@ -63,15 +63,29 @@ public class ClayErrorService : ISqlErrorHandler
         _sensitiveValues = [];
         ConnectionString = SanitizeConnectionString(connectionString, _sensitiveValues);
         foreach (var (name, value) in parameters)
-            if (IsSensitiveName(name) && value is not null)
+        {
+            if (!IsSensitiveName(name) || value is null)
+                continue;
+            if (value is object?[] items)
+            {
+                foreach (var item in items)
+                    AddSensitiveValue(item?.ToString(), _sensitiveValues);
+            }
+            else
                 AddSensitiveValue(value.ToString(), _sensitiveValues);
+        }
         var reason = GetSqlUserMessage(exception) ?? GetSqlReason(exception);
         ErrorMessage = !string.IsNullOrWhiteSpace(reason) ? Redact(reason, _sensitiveValues) :
             DbManager.IsConnectivityError(exception) ? "Нет соединения с базой данных." : "Не удалось выполнить запрос к базе данных.";
         CommandLabels = ["Запрос"];
         CommandTexts = [Redact(commandText, _sensitiveValues)];
         Parameters = parameters.Select(p => (p.Name, IsSensitiveName(p.Name) ? (object?)"***" :
-            p.Value is string text ? Redact(text, _sensitiveValues) : p.Value)).ToList();
+            p.Value switch
+            {
+                string text => Redact(text, _sensitiveValues),
+                object?[] items => "[" + string.Join(", ", items.Select(item => Redact(item?.ToString() ?? "NULL", _sensitiveValues))) + "]",
+                _ => p.Value
+            })).ToList();
         ShowDebug = false;
         HasError = true;
 
@@ -86,7 +100,7 @@ public class ClayErrorService : ISqlErrorHandler
     /// <summary>Публикует ошибку операции, не переопределяя SQL-контекст из DbManager.</summary>
     public void ReportOperationFailure(string message, Exception exception)
     {
-        if (exception is SqlException)
+        if (IsSqlFailure(exception))
             return;
 
         if (!ReferenceEquals(_exception, exception))
@@ -107,9 +121,21 @@ public class ClayErrorService : ISqlErrorHandler
         OnChanged?.Invoke();
     }
 
-    /// <summary>Передаёт диагностику в локальное сообщение, не дублируя это же исключение общей панелью.</summary>
-    public string PresentInline(Exception exception, string connectionString = "")
+    /// <summary>Определяет SQL-отказ, в том числе внутри обёртки операции.</summary>
+    public static bool IsSqlFailure(Exception error) => error switch
     {
+        SqlException => true,
+        AggregateException aggregate => aggregate.InnerExceptions.Any(IsSqlFailure),
+        { InnerException: { } inner } => IsSqlFailure(inner),
+        _ => false
+    };
+
+    /// <summary>Возвращает локальные детали несвязанного с SQL отказа. SQL остаётся в ClayErrorBar.</summary>
+    public string? PresentInline(Exception exception, string connectionString = "")
+    {
+        if (IsSqlFailure(exception))
+            return null;
+
         var matches = HasError && ReferenceEquals(exception, _exception);
         var sensitiveValues = matches ? _sensitiveValues : [];
         var connection = matches ? ConnectionString : SanitizeConnectionString(connectionString, sensitiveValues);
@@ -187,10 +213,17 @@ public class ClayErrorService : ISqlErrorHandler
 
     private static bool IsSensitiveName(string name)
     {
+        // Batch diagnostics prefix parameter names with an index like [0].PIN.
+        var indexEnd = name.IndexOf("].", StringComparison.Ordinal);
+        if (name.StartsWith('[') && indexEnd >= 0)
+            name = name[(indexEnd + 2)..];
         var key = string.Concat(name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        if (key.StartsWith("исходный", StringComparison.Ordinal) &&
+            key["исходный".Length..] is "pin" or "pin2" or "puk" or "puk2")
+            return true;
         return key.Contains("password") || key.Contains("passwd") || key.Contains("парол") || key.Contains("secret") ||
             key.Contains("token") || key.Contains("apikey") || key.Contains("apicode") || key.Contains("credential") ||
-            key.Contains("authorization") || key is "pwd" or "uid" or "userid";
+            key.Contains("authorization") || key is "pwd" or "uid" or "userid" or "pin" or "pin2" or "puk" or "puk2" or "simpin" or "simpin2" or "simpuk" or "simpuk2";
     }
 
     private static void AddSensitiveValue(string? value, List<string> values)

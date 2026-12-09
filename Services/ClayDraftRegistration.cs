@@ -91,6 +91,10 @@ public sealed class ClayDraftRegistration : IAsyncDisposable
     public Task<ClayDraftEditorScopeState> ReadEditorScopeAsync(string scope, CancellationToken cancellationToken = default) =>
         _owner.ReadEditorScopeAsync(RegistrationId, scope, cancellationToken);
 
+    /// <summary>Читает ревизию области и проверяет raw-ввод, записанный после указанной ревизии.</summary>
+    public Task<ClayDraftEditorScopeState> ReadEditorScopeAsync(string scope, long afterRevision, CancellationToken cancellationToken = default) =>
+        _owner.ReadEditorScopeAsync(RegistrationId, scope, cancellationToken, afterRevision);
+
     /// <summary>Получает ревизию и признаки ввода во всех областях экземпляра перед закрытием.</summary>
     public Task<ClayDraftEditorCloseState> ReadEditorCloseStateAsync(CancellationToken cancellationToken = default) =>
         _owner.ReadEditorCloseStateAsync(RegistrationId, cancellationToken);
