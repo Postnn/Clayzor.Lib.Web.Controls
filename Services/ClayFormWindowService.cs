@@ -23,9 +23,12 @@ public class ClayFormWindowService
     public async Task<bool> OpenAsync(
         string url,
         string formKey,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? refreshRegistrationId = null)
     {
         var options = await GetOptionsAsync(formKey, cancellationToken);
-        return await _js.InvokeAsync<bool>("clayFormWindow.open", cancellationToken, url, formKey, options);
+        return refreshRegistrationId is null
+            ? await _js.InvokeAsync<bool>("clayFormWindow.open", cancellationToken, url, formKey, options)
+            : await _js.InvokeAsync<bool>("clayFormWindow.open", cancellationToken, url, formKey, options, refreshRegistrationId);
     }
 }

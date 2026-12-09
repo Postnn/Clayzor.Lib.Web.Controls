@@ -2,19 +2,34 @@ window.clayFormWindow = {
     storagePrefix: 'clayFormWindow:',
     refreshId: null,
     previousRefresh: null,
+    refreshTargets: new Map(),
+    childRefreshTargets: new WeakMap(),
 
     registerRefresh(registrationId, dotnetRef) {
-        if (!this.refreshId) this.previousRefresh = window.refresh;
+        if (this.refreshTargets.size === 0) this.previousRefresh = window.refresh;
+        const refresh = () => dotnetRef.invokeMethodAsync('RefreshFromChildAsync');
+        this.refreshTargets.delete(registrationId);
+        this.refreshTargets.set(registrationId, refresh);
         this.refreshId = registrationId;
-        window.refresh = () => dotnetRef.invokeMethodAsync('RefreshFromChildAsync');
+        window.refresh = refresh;
     },
 
     unregisterRefresh(registrationId) {
-        if (this.refreshId !== registrationId) return;
-        if (this.previousRefresh) window.refresh = this.previousRefresh;
-        else delete window.refresh;
-        this.refreshId = null;
-        this.previousRefresh = null;
+        if (!this.refreshTargets.delete(registrationId) || this.refreshId !== registrationId) return;
+        this.refreshId = Array.from(this.refreshTargets.keys()).at(-1) ?? null;
+        if (this.refreshId !== null) window.refresh = this.refreshTargets.get(this.refreshId);
+        else {
+            if (this.previousRefresh) window.refresh = this.previousRefresh;
+            else delete window.refresh;
+            this.previousRefresh = null;
+        }
+    },
+
+    async refreshOpenedChild(child) {
+        const target = this.childRefreshTargets.get(child);
+        if (!target) return null;
+        if (target.refresh === undefined || this.refreshTargets.get(target.id) !== target.refresh) return false;
+        return (await target.refresh()) !== false;
     },
 
     readSaved(formKey) {
@@ -26,11 +41,11 @@ window.clayFormWindow = {
         }
     },
 
-    open(url, formKey, defaults) {
-        return this.openHandle(url, formKey, defaults) !== null;
+    open(url, formKey, defaults, refreshRegistrationId) {
+        return this.openHandle(url, formKey, defaults, formKey, refreshRegistrationId) !== null;
     },
 
-    openHandle(url, formKey, defaults, windowName = formKey) {
+    openHandle(url, formKey, defaults, windowName = formKey, refreshRegistrationId = this.refreshId) {
         const saved = this.readSaved(formKey);
         const options = { ...defaults, ...(saved || {}) };
         const features = [
@@ -43,6 +58,13 @@ window.clayFormWindow = {
         ].join(',');
         const child = window.open(url, windowName, features);
         if (!child) return null;
+        if (refreshRegistrationId != null)
+            this.childRefreshTargets.set(child, {
+                id: refreshRegistrationId,
+                refresh: this.refreshTargets.get(refreshRegistrationId)
+            });
+        else
+            this.childRefreshTargets.delete(child);
 
         const save = () => {
             try {
