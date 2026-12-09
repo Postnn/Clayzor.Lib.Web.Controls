@@ -394,11 +394,39 @@ body {
     border-bottom-color: var(--lh-navy) !important;
 }
 
+/* Multiline fields keep their requested row count; match the first line's inset to ClayText. */
+:is(.clay-textarea .mud-input, .mud-input.clay-textarea) > textarea.mud-input-root {
+    margin-block: 0;
+    padding-block: max(0px, calc((var(--clay-control-height) - 1lh) / 2)) !important;
+    /* Mud's fade starts at its default 10.5px inset and clips shorter first-line padding. */
+    mask-image: none;
+}
+
 /* ── Dialog ── */
 .mud-dialog .mud-dialog-title {
     background-color: var(--lh-navy);
     color: var(--lh-white);
     padding: 16px 24px;
+}
+
+.mud-dialog .mud-dialog-title:has(> .mud-button-close) {
+    position: relative;
+    padding-inline-end: calc(var(--clay-control-height) + 2 * var(--clay-form-row-gap)) !important;
+}
+
+.mud-dialog .mud-dialog-title > .mud-button-close {
+    position: absolute;
+    inset-block: var(--clay-form-row-gap) auto;
+    inset-inline: auto var(--clay-form-row-gap);
+    inline-size: var(--clay-control-height);
+    block-size: var(--clay-control-height);
+    padding: 0;
+    margin: 0;
+    color: var(--clay-dialog-header-fg, currentColor) !important;
+}
+
+.mud-dialog .mud-dialog-title > .mud-button-close .mud-icon-root {
+    font-size: calc(var(--clay-control-height) * .65);
 }
 
 .mud-dialog {
@@ -1702,6 +1730,55 @@ body {
     gap: 12px;
 }
 
+.clay-column-filter-logic {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--clay-form-row-gap);
+    border-block-start: 1px solid var(--mud-palette-lines-default);
+    padding-block-start: var(--clay-form-row-gap);
+    /* Leave room for the second selector's floating outline label. */
+    margin-block-end: 10px;
+}
+
+.clay-column-filter-logic__choices {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-inline-size: 0;
+}
+
+.clay-column-filter-logic :is(.clay-column-filter-logic__choice, .clay-column-filter-logic__remove) {
+    box-sizing: border-box;
+    block-size: var(--clay-control-height);
+    min-block-size: 0;
+    min-inline-size: 0;
+    padding-block: 0;
+    box-shadow: none;
+}
+
+.clay-column-filter-logic .clay-column-filter-logic__choice {
+    font-size: var(--clay-font-size);
+    line-height: 1.15;
+    padding-inline: .65em;
+    border: 1px solid transparent;
+}
+
+.clay-column-filter-logic .clay-column-filter-logic__choice[aria-pressed="true"] {
+    background-color: var(--mud-palette-background-gray);
+    border-color: var(--mud-palette-primary);
+    color: var(--mud-palette-primary);
+}
+
+.clay-column-filter-logic .clay-column-filter-logic__remove {
+    inline-size: var(--clay-control-height);
+    padding-inline: 0;
+}
+
+.clay-column-filter-logic__remove .mud-svg-icon {
+    font-size: calc(var(--clay-control-height) * .65);
+}
+
 .clay-filter-group {
     display: flex;
     flex-direction: column;
@@ -1750,14 +1827,80 @@ body {
 }
 
 .clay-filter-expression {
-    display: flex;
-    flex-wrap: nowrap;
+    --clay-filter-label-inset: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
     gap: 6px;
-    align-items: center;
+    align-items: start;
     padding: 6px;
     border: 1px solid var(--mud-palette-lines-default);
     border-radius: var(--clay-radius);
 }
+.clay-filter-expression__field {
+    min-inline-size: 0;
+    padding-block-start: var(--clay-filter-label-inset);
+}
+
+/* Labeled Mud controls add vertical margins; reserve the label space in every slot instead. */
+.clay-filter-expression__field .mud-input-control,
+.clay-filter-expression__field .mud-input-control.mud-input-outlined-with-label {
+    margin-block: 0;
+}
+
+.clay-filter-expression .clay-filter-expression__remove {
+    margin-block: var(--clay-filter-label-inset) 0;
+    block-size: var(--clay-control-height);
+    inline-size: var(--clay-control-height);
+    padding: 0;
+}
+
+@media (max-width: 540px) {
+    .clay-filter-expression {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+
+    .clay-filter-expression__column {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Keep the actual dialog frame narrower than MudBlazor's 444px ExtraSmall preset. */
+:root[data-density="compact"] {
+    --clay-column-filter-width: 380px;
+}
+
+:root[data-density="extra-compact"] {
+    --clay-column-filter-width: 340px;
+}
+
+:root:is([data-density="compact"], [data-density="extra-compact"]) .mud-dialog:has(.clay-column-filter-fields) {
+    inline-size: min(var(--clay-column-filter-width), calc(100vw - 24px));
+    max-inline-size: min(var(--clay-column-filter-width), calc(100vw - 24px));
+}
+
+:root[data-density="extra-compact"] .clay-column-filter-dialog .clay-column-filter-fields {
+    gap: var(--clay-form-row-gap);
+}
+
+/* Reserve room for the first floating label below the explanatory text. */
+:root[data-density="extra-compact"] .clay-column-filter-fields > [data-clay-edit-scope] > .mud-typography-body2:first-child {
+    margin-block-end: 8px;
+}
+
+:root[data-density="extra-compact"] .clay-column-filter-dialog .clay-column-filter-fields .mud-input-control {
+    margin-block-start: 5px;
+}
+
+.clay-grid-filter-badge .mud-badge,
+.clay-grid-filter-badge.mud-badge {
+    box-sizing: border-box;
+    min-inline-size: max(12px, calc(var(--clay-control-height) * .55));
+    block-size: max(12px, calc(var(--clay-control-height) * .55));
+    padding-inline: calc(var(--clay-form-row-gap) / 2);
+    font-size: var(--clay-font-size-secondary);
+    line-height: 1;
+}
+
 .clay-filter-dialog__panel {
     flex: 0 0 auto;
     background: var(--mud-palette-background-grey);
@@ -2709,6 +2852,8 @@ body {
 
 .clay-navigation-menu__root {
     position: relative;
+    display: flex;
+    align-items: stretch;
     flex: 0 0 auto;
     margin: 0;
     padding: 0;
@@ -2717,6 +2862,8 @@ body {
 .clay-navigation-menu__root-button {
     display: flex;
     align-items: center;
+    justify-content: center;
+    inline-size: 100%;
     gap: 5px;
     box-sizing: border-box;
     min-height: 34px;
@@ -3204,7 +3351,7 @@ body {
         min-width: 0;
     }
 
-    .clay-filter-operator-popover :is(.mud-list-item, .mud-menu-item) {
+    :is(.clay-filter-operator-popover, .clay-filter-value-popover) :is(.mud-list-item, .mud-menu-item) {
         box-sizing: border-box;
         min-height: var(--clay-control-height);
         padding: 2px var(--clay-select-input-padding-x);
@@ -3212,7 +3359,7 @@ body {
         line-height: 1.25;
     }
 
-    .clay-filter-operator-popover :is(.mud-list-item-text, .mud-typography) {
+    :is(.clay-filter-operator-popover, .clay-filter-value-popover) :is(.mud-list-item-text, .mud-typography) {
         margin-block: 0;
         font-size: inherit;
         line-height: inherit;
@@ -3576,3 +3723,5 @@ body {
     outline: 2px solid var(--mud-palette-primary);
     outline-offset: -2px;
 }
+
+.clay-editor-scope-contents { display: contents; }

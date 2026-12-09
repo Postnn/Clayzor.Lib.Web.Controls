@@ -174,7 +174,11 @@ public partial class ClaySelect<TItem, TValue>
             return;
         }
 
-        await SearchAsync(_text, false);
+        // The trigger suppresses mousedown to avoid blur while the popup is open.
+        // On first opening it must move focus from the previous editor to this input.
+        await FocusAsync();
+        if (IsMutable && !_disposed)
+            await SearchAsync(_text, false);
     }
 
     /// <summary>
@@ -257,6 +261,8 @@ public partial class ClaySelect<TItem, TValue>
                     await SelectConfirmedItemAsync(_results[_activeIndex]);
                 else if (!_open && !HasCurrentSelectionText())
                     await SearchAsync(_text, true);
+                else if (!_open && !HasErrors)
+                    await CompleteSelectionAdvanceAsync(await CaptureSelectionAdvanceAsync());
                 break;
             case "Escape":
                 await RestorePreviousSelectionAsync();
@@ -540,7 +546,12 @@ public partial class ClaySelect<TItem, TValue>
 
         if (allowAutoSelect && !string.IsNullOrWhiteSpace(searchText) && !_hasMore &&
             TryGetAutoSelection(searchText, out var selected))
-            await SelectItemAsync(selected!);
+        {
+            if (openPopup)
+                await SelectConfirmedItemAsync(selected!);
+            else
+                await SelectItemAsync(selected!);
+        }
     }
 
     private bool IsCurrentSearch(int version, CancellationTokenSource cts) =>

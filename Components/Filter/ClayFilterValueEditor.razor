@@ -9,14 +9,14 @@
 {
     @if (Options is not null)
     {
-        <MudSelect T="object" Class="clay-filter-value--lookup" Placeholder="Значение" Value="@Value" ValueChanged="@OnLookupChanged"
+        <ClayFocusSelect T="object" Class="clay-filter-value--lookup" Placeholder="Значение" Value="@Value" ValueChanged="@OnLookupChanged"
                    Variant="Variant.Outlined" Margin="Margin.Dense"
-                   AnchorOrigin="Origin.BottomLeft" Clearable="true" AutoFocus="@AutoFocus">
+                   AnchorOrigin="Origin.BottomLeft" PopoverClass="clay-filter-value-popover" Dense="true" Clearable="true" AutoFocus="@AutoFocus">
             @foreach (var opt in Options)
             {
                 <MudSelectItem Value="@opt.Value">@opt.Label</MudSelectItem>
             }
-        </MudSelect>
+        </ClayFocusSelect>
     }
     else
     {
@@ -47,26 +47,24 @@
                 break;
 
             case ColumnType.Date:
-                <div @onkeydown:stopPropagation="true">
-                    <ClayConfirmedDateInput @ref="_dateEditor" InputId="@_dateInputId" Editable="true" Class="clay-filter-value--date" Placeholder="Значение"
+                <ClayConfirmedDateInput @ref="_dateEditor" InputId="@_dateInputId" Editable="true" OwnPopupFocus="true" Class="clay-filter-value--date" Placeholder="Значение"
                                ErrorChanged="@OnDateErrorChanged"
                                Date="@(_typedValue as DateTime?)"
                                DateChanged="@((DateTime? v) => OnTypedChanged(v))"
                                Variant="Variant.Outlined" Margin="Margin.Dense"
                                Clearable="true" DateFormat="dd.MM.yyyy" AutoClose="true"
                                ShowAdjacentMonthDays="true" AutoFocus="@AutoFocus" />
-                </div>
                 break;
 
             case ColumnType.Boolean:
-                <MudSelect T="bool?" Class="clay-filter-value--boolean" Placeholder="Значение"
+                <ClayFocusSelect T="bool?" Class="clay-filter-value--boolean" Placeholder="Значение"
                            Value="@(_typedValue as bool?)"
                            ValueChanged="@((bool? v) => OnTypedChanged(v))"
                            Variant="Variant.Outlined" Margin="Margin.Dense"
-                           AnchorOrigin="Origin.BottomLeft" Clearable="true" AutoFocus="@AutoFocus">
+                           AnchorOrigin="Origin.BottomLeft" PopoverClass="clay-filter-value-popover" Dense="true" Clearable="true" AutoFocus="@AutoFocus">
                     <MudSelectItem Value="@((bool?)true)">Да</MudSelectItem>
                     <MudSelectItem Value="@((bool?)false)">Нет</MudSelectItem>
-                </MudSelect>
+                </ClayFocusSelect>
                 break;
         }
     }

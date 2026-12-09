@@ -1,3 +1,4 @@
+@using Clayzor.Lib.Web.Controls.Components.Form
 @using Clayzor.Lib.Web.Controls.Components.Grid
 @using Clayzor.Lib.Web.Controls.Components.Grid.ColumnTypes
 
@@ -21,11 +22,13 @@
 
         <div style="flex:1 1 auto;overflow-y:auto;min-height:0">
             <MudForm @ref="_fields" @bind-IsValid="_fieldsValid">
-                <ClayFilterGroup Node="@_draft"
+                <ClayEditorFocusScope Label="Условия настраиваемого фильтра" Ready="true" FocusOnReady="false" PreserveLayout="true" AdvanceOnEnter="true">
+                    <ClayFilterGroup Node="@_draft"
                                   Columns="@Columns"
                                   LookupOptions="@LookupOptions"
                                   IsRoot="true"
                                   OnChanged="@OnDraftChanged" />
+                </ClayEditorFocusScope>
             </MudForm>
         </div>
     </DialogContent>

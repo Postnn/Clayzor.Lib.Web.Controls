@@ -41,8 +41,8 @@
     private readonly ClayFieldOptions _fieldOptions = new();
 
     private string FieldClass => _opt.Required && !_opt.Disabled && !_opt.ReadOnly
-        ? $"clay-form-field clay-required-editable {_opt.Class}"
-        : $"clay-form-field {_opt.Class}";
+        ? $"clay-form-field clay-textarea clay-required-editable {_opt.Class}"
+        : $"clay-form-field clay-textarea {_opt.Class}";
 
     /// <summary>Текущее значение.</summary>
     [Parameter] public string? Value { get; set; }

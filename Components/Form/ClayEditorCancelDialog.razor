@@ -44,5 +44,10 @@
     };
     private ClayToolbarButtonOptions ResetOptions => new() { Text = ResetText };
 
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync() => Dialog is { } dialog
+        ? dialog.SetOptionsAsync(dialog.Options with { CloseButton = false, BackdropClick = false, CloseOnEscapeKey = false })
+        : Task.CompletedTask;
+
     private void Choose(ClayEditorCancelChoice choice) => Dialog?.Close(DialogResult.Ok(choice));
 }

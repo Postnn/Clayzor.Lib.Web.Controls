@@ -310,7 +310,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
             var bytes = ClayGridExcelGenerator.ExportToExcel(
                 request.Title, columns, rowsToExport, CreateDynamicCellReader(),
-                DynamicExpandedGroups, request.FilterDescription, request.GroupDescription);
+                DynamicExpandedGroups, request.FilterDescription, request.GroupDescription, request.Theme);
 
             var base64   = Convert.ToBase64String(bytes);
             var fileName = $"{ClayGridExportFileName.Sanitize(request.Title)}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
@@ -321,7 +321,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         catch (Exception ex)
         {
             // При connectivity-ошибке оверлей уже виден — снекбар не показываем
-            if (!ErrorService.IsCurrentErrorConnectivity)
+            if (!ErrorService.IsCurrentErrorConnectivity && !ClayErrorService.IsSqlFailure(ex))
                 Snackbar.Add($"Ошибка выгрузки: {ex.Message}", Severity.Error);
         }
     }

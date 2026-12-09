@@ -1,3 +1,5 @@
+using Clayzor.Lib.Web.Controls.Themes;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using MudBlazor;
 using MudBlazor.Extensions;
@@ -9,6 +11,11 @@ public partial class ClayGrid<TEntity> where TEntity : class
 {
     /// <summary>Флаг выполнения операции экспорта/печати (показывает оверлей).</summary>
     private bool _isExporting;
+
+    [Inject] private IServiceProvider ExportServices { get; set; } = null!;
+
+    private ClayThemePreference ExcelTheme =>
+        (ExportServices.GetService(typeof(ClayThemeState)) as ClayThemeState)?.Preference ?? ClayThemePreference.ClassicLight;
 
     /// <summary>Подпись текущей долгой операции. null — операция не идёт.</summary>
     private string? _busyLabel;
@@ -224,6 +231,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             {
                 Mode = ExcelExportMode.CurrentPage,
                 Title = _opt.Title,
+                Theme = ExcelTheme,
                 VisibleColumns = columns,
                 FilterDescription = BuildFilterDescription(),
                 GroupDescription = BuildGroupDescription(),
@@ -253,6 +261,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             {
                 Mode = ExcelExportMode.All,
                 Title = _opt.Title,
+                Theme = ExcelTheme,
                 VisibleColumns = columns,
                 FilterDescription = BuildFilterDescription(),
                 GroupDescription = BuildGroupDescription(),
@@ -283,6 +292,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             {
                 Mode = ExcelExportMode.Selected,
                 Title = _opt.Title,
+                Theme = ExcelTheme,
                 VisibleColumns = columns,
                 SelectedIds = _selectedIds.ToList(),
                 FilterDescription = BuildFilterDescription(),

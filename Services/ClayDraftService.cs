@@ -394,11 +394,13 @@ public sealed class ClayDraftService(IJSRuntime js, ClayDraftSettings? settings 
     }
 
     /// <summary>Читает состояние области перед явным решением об отмене, включая незавершённый ввод.</summary>
-    internal async Task<ClayDraftEditorScopeState> ReadEditorScopeAsync(string registrationId, string scope, CancellationToken cancellationToken)
+    internal async Task<ClayDraftEditorScopeState> ReadEditorScopeAsync(string registrationId, string scope, CancellationToken cancellationToken, long? afterRevision = null)
     {
         RequireRegistration(registrationId);
         if (!_enabled) return new ClayDraftEditorScopeState(0, false);
-        return await js.InvokeAsync<ClayDraftEditorScopeState>("clayDraftStore.readEditorScope", cancellationToken, registrationId, scope);
+        return afterRevision is { } revision
+            ? await js.InvokeAsync<ClayDraftEditorScopeState>("clayDraftStore.readEditorScope", cancellationToken, registrationId, scope, revision)
+            : await js.InvokeAsync<ClayDraftEditorScopeState>("clayDraftStore.readEditorScope", cancellationToken, registrationId, scope);
     }
 
     /// <summary>Читает состояние всех областей одного экземпляра без значений полей.</summary>

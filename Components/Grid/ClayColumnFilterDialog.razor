@@ -1,8 +1,9 @@
+@using Clayzor.Lib.Web.Controls.Components.Form
 @using MudBlazor
 @using Clayzor.Lib.Web.Controls.Components.Filter
 @inject IJSRuntime JS
 
-<MudDialog Class="clay-filter-dialog">
+<MudDialog Class="clay-filter-dialog clay-column-filter-dialog">
     <TitleContent>
         <MudText Typo="Typo.h6" Style="display:flex;align-items:center;gap:8px">
             <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" />
@@ -10,13 +11,14 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <div class="clay-column-filter-fields" @onkeydown="OnKeyDown">
+        <div class="clay-column-filter-fields">
+            <ClayEditorFocusScope Label="Условия фильтра" Ready="true" FocusOnReady="false" PreserveLayout="true" AdvanceOnEnter="true">
             <MudText Typo="Typo.body2">
                 Показать только те строки, значения которых:
             </MudText>
 
             @* ── Первое условие ──────────────────────────────────── *@
-            <MudSelect T="ColumnFilterOperator"
+            <ClayFocusSelect T="ColumnFilterOperator"
                        Label="Условие"
                        @bind-Value="_op1"
                        Variant="Variant.Outlined"
@@ -27,7 +29,7 @@
                 {
                     <MudSelectItem Value="@op">@GetOperatorLabel(op)</MudSelectItem>
                 }
-            </MudSelect>
+            </ClayFocusSelect>
 
             <ClayFilterValueEditor Type="@_descriptor" ValidationChanged="@StateHasChanged"
                                     @ref="_valueEditor1"
@@ -40,26 +42,21 @@
             @* ── Второе условие (опционально) ────────────────────── *@
             @if (_showSecond)
             {
-                <MudDivider />
-
-                <div class="d-flex align-items-center gap-1">
-                    <MudButton Variant="@(_logic == LogicalOperator.And ? Variant.Filled : Variant.Outlined)"
-                               Size="Size.Small"
-                               Color="Color.Primary"
-                               OnClick="() => SetLogic(LogicalOperator.And)">И</MudButton>
-                    <MudButton Variant="@(_logic == LogicalOperator.Or ? Variant.Filled : Variant.Outlined)"
-                               Size="Size.Small"
-                               Color="Color.Primary"
-                               OnClick="() => SetLogic(LogicalOperator.Or)">ИЛИ</MudButton>
-                    <MudSpacer />
-                    <MudSpacer />
-                    <MudIconButton Icon="@Icons.Material.Filled.Close"
-                                   Size="Size.Small"
-                                   OnClick="RemoveSecond"
-                                   Style="width:28px;height:28px" />
+                <div class="clay-column-filter-logic">
+                    <div class="clay-column-filter-logic__choices" role="group" aria-label="Связь условий">
+                        <MudButton Variant="Variant.Text" Size="Size.Small" DisableElevation="true"
+                                   Class="clay-column-filter-logic__choice" aria-pressed="@(_logic == LogicalOperator.And ? "true" : "false")"
+                                   OnClick="() => SetLogic(LogicalOperator.And)">И</MudButton>
+                        <MudButton Variant="Variant.Text" Size="Size.Small" DisableElevation="true"
+                                   Class="clay-column-filter-logic__choice" aria-pressed="@(_logic == LogicalOperator.Or ? "true" : "false")"
+                                   OnClick="() => SetLogic(LogicalOperator.Or)">ИЛИ</MudButton>
+                    </div>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
+                                   Class="clay-column-filter-logic__remove" aria-label="Удалить второе условие"
+                                   OnClick="RemoveSecond" />
                 </div>
 
-                <MudSelect T="ColumnFilterOperator"
+                <ClayFocusSelect T="ColumnFilterOperator"
                            Label="Условие"
                            @bind-Value="_op2"
                            Variant="Variant.Outlined"
@@ -70,7 +67,7 @@
                     {
                         <MudSelectItem Value="@op">@GetOperatorLabel(op)</MudSelectItem>
                     }
-                </MudSelect>
+                </ClayFocusSelect>
 
                 <ClayFilterValueEditor Type="@_descriptor" ValidationChanged="@StateHasChanged"
                                         @ref="_valueEditor2"
@@ -90,6 +87,7 @@
                     добавить условие
                 </MudButton>
             }
+            </ClayEditorFocusScope>
         </div>
     </DialogContent>
     <DialogActions>
@@ -168,20 +166,6 @@
             StateHasChanged();
         }
         return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// Обрабатывает нажатие Enter — применяет фильтр если значение валидно.
-    /// Задержка 50ms даёт MudTextField'у обновить связанное поле перед проверкой.
-    /// </summary>
-    private async Task OnKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            await Task.Delay(50);
-            if (HasValidValue)
-                Apply();
-        }
     }
 
     /// <summary>
