@@ -25,10 +25,11 @@ window.clayFormWindow = {
         }
     },
 
-    async refreshOpenedChild(child) {
+    async refreshOpenedChild(child, expectedRegistrationId = null) {
         const target = this.childRefreshTargets.get(child);
-        if (!target) return null;
-        if (target.refresh === undefined || this.refreshTargets.get(target.id) !== target.refresh) return false;
+        if (!target) return expectedRegistrationId === null ? null : false;
+        if ((expectedRegistrationId !== null && target.id !== expectedRegistrationId) ||
+            target.refresh === undefined || this.refreshTargets.get(target.id) !== target.refresh) return false;
         return (await target.refresh()) !== false;
     },
 
@@ -56,6 +57,15 @@ window.clayFormWindow = {
             `resizable=${options.resizable ? 'yes' : 'no'}`,
             'scrollbars=yes'
         ].join(',');
+        // The child's address outlives the opener's JavaScript registry on reload.
+        // Never send the marker to another application's origin.
+        if (refreshRegistrationId != null) {
+            const target = new URL(url, window.document?.baseURI ?? window.location.href);
+            if (target.origin === window.location.origin) {
+                target.searchParams.set("_clayParentRefresh", refreshRegistrationId);
+                url = target.href;
+            }
+        }
         const child = window.open(url, windowName, features);
         if (!child) return null;
         if (refreshRegistrationId != null)
