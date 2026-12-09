@@ -1,4 +1,4 @@
-using System.Collections.Specialized;
+using System.Globalization;
 using System.Web;
 
 namespace Clayzor.Lib.Web.Controls.Components.Grid.Dynamic;
@@ -14,29 +14,29 @@ public static class ClayShareUrlBuilder
     public const string SharedIdParam = "sharedId";
 
     /// <summary>
-    /// Строит URL для «Поделиться» из текущего URL страницы.
-    /// Оставляет только идентификатор грида, добавляет sharedId.
-    /// Все прочие параметры (фильтры, страница, сортировка, фрагмент) отбрасываются.
+    /// Строит адрес с явно заданной областью хоста либо с ID самостоятельного грида.
+    /// Фильтры, сортировка, страница и фрагмент из исходного URL не копируются.
     /// </summary>
     /// <param name="currentUrl">Текущий абсолютный URL страницы (NavigationManager.Uri).</param>
     /// <param name="gridIdParam">Имя query-параметра идентификатора грида.</param>
-    /// <param name="sharedId">Значение sharedId (КодНастройкиОбщей).</param>
-    /// <returns>Абсолютный URL с двумя параметрами: gridId и sharedId.</returns>
-    public static string BuildShareUrl(string currentUrl, string gridIdParam, int sharedId)
+    /// <param name="sharedId">Код общей настройки; null означает выход из общего режима.</param>
+    /// <param name="hostContext">Канонические параметры области, построенные страницей-владельцем.</param>
+    /// <returns>Абсолютный URL текущего грида и области.</returns>
+    public static string BuildShareUrl(string currentUrl, string gridIdParam, int? sharedId,
+        IReadOnlyDictionary<string, string>? hostContext = null)
     {
         var uri = new Uri(currentUrl);
         var baseUrl = uri.GetLeftPart(UriPartial.Path);
 
-        // Белый список: оставляем только gridId, всё остальное выбрасываем
-        var currentParams = HttpUtility.ParseQueryString(uri.Query);
         var filtered = new List<(string Key, string? Value)>();
-
-        var gridIdValue = currentParams[gridIdParam];
-        if (gridIdValue is not null)
+        if (hostContext is not null)
+            filtered.AddRange(hostContext.Where(pair => !string.Equals(pair.Key, SharedIdParam, StringComparison.OrdinalIgnoreCase))
+                .Select(pair => (pair.Key, (string?)pair.Value)));
+        else if (HttpUtility.ParseQueryString(uri.Query)[gridIdParam] is { } gridIdValue)
             filtered.Add((gridIdParam, gridIdValue));
 
-        // Добавляем sharedId (заменяет, если уже был)
-        filtered.Add((SharedIdParam, sharedId.ToString()));
+        if (sharedId is int id)
+            filtered.Add((SharedIdParam, id.ToString(CultureInfo.InvariantCulture)));
 
         // Собираем query-строку с URL-кодированием
         var queryParts = filtered

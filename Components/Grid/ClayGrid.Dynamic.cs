@@ -576,16 +576,19 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
     private async Task OpenDynamicFormAsync(string url, string formKey)
     {
-        if (!await FormWindows.OpenAsync(url, formKey))
+        if (!await FormWindows.OpenAsync(url, formKey,
+                refreshRegistrationId: _opt.RegisterChildRefresh ? _formWindowRegistrationId : null))
             Snackbar.Add("Разрешите всплывающие окна для открытия формы редактирования", Severity.Warning);
     }
 
     /// <summary>Обновляет данные текущего грида после сохранения дочерней формы без перезагрузки страницы.</summary>
     [Microsoft.JSInterop.JSInvokable]
-    public async Task RefreshFromChildAsync()
+    public async Task<bool> RefreshFromChildAsync()
     {
-        if (_opt.Dynamic)
-            await NotifyQueryChanged();
+        if (!_opt.Dynamic || _dynamicDef is not { } definition) return false;
+        var context = _opt.DynamicContext;
+        await NotifyQueryChanged();
+        return ReferenceEquals(definition, _dynamicDef) && Equals(context, _opt.DynamicContext) && _dynamicError is null;
     }
 
     /// <summary>Единый обработчик клика по кнопке «+» (статический + динамический).</summary>
@@ -811,6 +814,9 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// </summary>
     private int? ResolveSharedId()
     {
+        if (_opt.SharedHostContext is { } context &&
+            context.Any(item => !string.Equals(Query[item.Key], item.Value, StringComparison.Ordinal)))
+            return null;
         var val = Query[ClayShareUrlBuilder.SharedIdParam];
         if (string.IsNullOrEmpty(val)) return null;
         if (!int.TryParse(val, out var sid)) return -1; // не число → ошибка
@@ -927,17 +933,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <summary>Переходит на текущий грид без sharedId (полная перезагрузка).</summary>
     private void OpenWithoutSharedId()
     {
-        var cleanUrl = ClayShareUrlBuilder.BuildShareUrl(Nav.Uri, DynamicOpts.Value.GridIdQueryParam, 0);
-        // Убираем sharedId из чистого URL (BuildShareUrl добавляет sharedId=0)
-        var uri = new Uri(cleanUrl);
-        var baseUrl = uri.GetLeftPart(UriPartial.Path);
-        var qs = System.Web.HttpUtility.ParseQueryString(uri.Query);
-        qs.Remove(ClayShareUrlBuilder.SharedIdParam);
-        var gridIdVal = qs[DynamicOpts.Value.GridIdQueryParam];
-        qs.Clear();
-        if (gridIdVal is not null)
-            qs[DynamicOpts.Value.GridIdQueryParam] = gridIdVal;
-        var finalUrl = qs.Count > 0 ? $"{baseUrl}?{qs}" : baseUrl;
+        var finalUrl = BuildSharedUrl(null);
         Nav.NavigateTo(finalUrl, forceLoad: true);
     }
 
@@ -1458,9 +1454,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
                     Db, title, @params,
                     opt.UserSharedParamsTable, opt.UserParamsTable, opt.Schema);
 
-                // Сборка URL: белый список — только gridId, плюс sharedId (SH6)
-                var sharedUrl = ClayShareUrlBuilder.BuildShareUrl(
-                    Nav.Uri, opt.GridIdQueryParam, sharedId);
+                var sharedUrl = BuildSharedUrl(sharedId);
 
                 // Копирование в буфер с проверкой результата
                 var copied = await JS.InvokeAsync<bool>(
@@ -1594,8 +1588,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         await _sharedListMenu.CloseAsync();
         await Task.Delay(100);
 
-        var opt = DynamicOpts.Value;
-        var sharedUrl = ClayShareUrlBuilder.BuildShareUrl(Nav.Uri, opt.GridIdQueryParam, sharedId);
+        var sharedUrl = BuildSharedUrl(sharedId);
         var copied = await JS.InvokeAsync<bool>(
             "clayGridShare.copyToClipboard", new object[] { sharedUrl });
 
@@ -1614,9 +1607,6 @@ public partial class ClayGrid<TEntity> where TEntity : class
     }
 
     /// <summary>Строит URL для кнопки «Перейти» — открывается в новом окне.</summary>
-    private string BuildSharedUrl(int sharedId)
-    {
-        var opt = DynamicOpts.Value;
-        return ClayShareUrlBuilder.BuildShareUrl(Nav.Uri, opt.GridIdQueryParam, sharedId);
-    }
+    private string BuildSharedUrl(int? sharedId)
+        => ClayShareUrlBuilder.BuildShareUrl(Nav.Uri, DynamicOpts.Value.GridIdQueryParam, sharedId, _opt.SharedHostContext);
 }
