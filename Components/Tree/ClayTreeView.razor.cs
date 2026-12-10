@@ -120,6 +120,9 @@ public partial class ClayTreeView : ComponentBase, IClayTreeView, IDisposable
     /// <inheritdoc/>
     IReadOnlySet<string> IClayTreeView.SelectedIds => _selectedIds;
 
+    /// <summary>Выбирает узел из пользовательского NodeTemplate с сохранением штатного состояния и callback.</summary>
+    public Task SelectNodeAsync(ClayTreeNode node) => HandleNodeClick(node);
+
     /// <summary>Обрабатывает клик по тексту узла: одиночное выделение + внешний callback.</summary>
     internal async Task HandleNodeClick(ClayTreeNode node)
     {

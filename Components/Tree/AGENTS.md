@@ -23,6 +23,8 @@
 - `ClayTreeOptions.ShowFilterToolbar` по умолчанию `true`. Если страница имеет общую панель действий, её можно отключить и разместить фильтр снаружи через `ClayTreeView.OpenFilterDialogAsync()` / `ClearFilterAsync()`; `HasActiveFilter` управляет кнопкой очистки, `ActiveFilterCount` — бейджем, `FilterTooltip` — текстовым описанием фильтра. В `TerritorialEntitySearch` фильтр стоит первым перед Add/Refresh, встроенная панель отключена, бейдж и tooltip сохранены. Внешняя панель использует `clay-tree-external-toolbar`; в Compact её кнопки 18 px, глифы 16 px, бейдж активного фильтра 14 px со шрифтом 9 px, tooltip использует общий `--clay-font-size`.
 - Быстрый поиск — общий `ClayTreeQuickSearch` + `ClayTreeView.QuickSearchAsync`: серверный `Contains` по `Schema.TextColumn` поверх существующего фильтра через `AND`, без изменения его бейджа. Очистка восстанавливает прежний режим; ревизия отбрасывает устаревший ответ. `MarksVisible` включает `HasQuickSearch`, поэтому совпадения получают `(!)`, предки — `(отфильтровано)`, как при настраиваемом фильтре; дефолтный фильтр остаётся без пометок. На узкой панели поле и действия переносятся без обрезки заголовка. Меню выбранной строки ограничивается селектором `clay-tree-node--selected > .clay-tree-node-row .clay-tree-node-menu`, без потомков.
 
+- Пользовательский `NodeTemplate` обязан вызывать публичный `ClayTreeView.SelectNodeAsync(node)` при активации текста, чтобы сохранить штатное выделение, state store и `OnNodeClick`. Этот API использует Locations для пиктограмм Office/WorkPlace/Employees.
+
 ## Аксиома имён колонок по умолчанию
 
 `LeftColumn = "L"`, `RightColumn = "R"`, `ParentColumn = "Parent"`.
