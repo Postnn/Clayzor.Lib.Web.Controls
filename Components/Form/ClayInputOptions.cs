@@ -15,7 +15,7 @@ public abstract class ClayInputOptions
     public bool Required { get; set; }
 
     /// <summary>Текст ошибки обязательного поля.</summary>
-    public string RequiredError { get; set; } = "Заполните поле";
+    public string RequiredError { get; set; } = string.Empty;
 
     /// <summary>Отключает взаимодействие с полем.</summary>
     public bool Disabled { get; set; }

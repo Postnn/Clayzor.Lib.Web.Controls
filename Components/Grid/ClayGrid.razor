@@ -1,3 +1,4 @@
+@using Clayzor.Lib.Web.Controls.Components
 @typeparam TEntity where TEntity : class
 @implements IClayGrid
 @implements IAsyncDisposable
@@ -21,7 +22,7 @@
                 <div class="d-flex flex-wrap align-center gap-4">
                     <span class="clay-grid-error-text">@_dynamicError</span>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined"
-                               OnClick="RetryDynamicAsync">
+                               Class="clay-grid-retry" OnClick="RetryDynamicAsync">
                         Повторить
                     </MudButton>
                     @if (_isSharedMode)
@@ -134,7 +135,7 @@
             }
             @if (_columnBySqlName.Values.Any(c => c.Filterable))
             {
-                <MudBadge Content="@_activeFilterCount"
+                <MudBadge Class="clay-grid-filter-badge" Content="@_activeFilterCount"
                           Visible="@(_activeFilterCount > 0)"
                           Color="Color.Primary"
                           Overlap="true">
@@ -488,6 +489,7 @@
                                     DragAndDropEnabled="false"
                                     CellClassFunc="@(item => "clay-grid-service-cell " + (item is GroupHeaderRow && GroupRowHostKey == "__edit__" ? "group-header-cell" : ""))"
                                     HeaderClass="clay-grid-service-header"
+                                    StickyLeft="@_opt.Dynamic"
                                     HeaderStyle="@GetServiceColumnStyle()"
                                     CellStyle="@GetServiceColumnStyle()">
                         <HeaderTemplate>

@@ -57,7 +57,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         // ── 1. Агрегат: одна строка на листовую группу ──────────────────────────
         var groupSql  = ClayGroupingEngine.BuildGroupAggregateSql(_opt.SelectSql, exprs, where, query.SortColumns);
-        var rawRows   = await DynamicSql.QueryRowsAsync(Db, groupSql, dp);
+        var rawRows   = await DynamicSql.QueryRowsAsync(Db, groupSql, dp, required: true);
         var groupRows = ClayGroupRowMapper.MapRows(rawRows, exprs.Count);
 
         // ── 2. Дерево групп ────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             detailParams.Add("__end",   item.DetailEnd);
 
             var sql  = ClayGroupingEngine.BuildDetailPageSql(_opt.SelectSql, detailWhere, detailOrder);
-            var rows = await DynamicSql.QueryRowsAsync(Db, sql, detailParams);
+            var rows = await DynamicSql.QueryRowsAsync(Db, sql, detailParams, required: true);
             newRows.AddRange(rows.Select(r => (TEntity)(object)new ClayDynamicRow(r)));
         }
 

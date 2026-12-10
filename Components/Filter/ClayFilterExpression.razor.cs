@@ -79,7 +79,7 @@ public partial class ClayFilterExpression : ComponentBase
 
     /// <summary>
     /// Обрабатывает смену колонки: обновляет дескриптор и сбрасывает оператор/значение
-    /// на значения по умолчанию для нового типа. Переносит фокус на редактор значения.
+    /// на значения по умолчанию для нового типа. Фокус переводит общий контрол после принятия выбора.
     /// </summary>
     private async Task OnColumnChanged(string sqlName)
     {
@@ -91,18 +91,18 @@ public partial class ClayFilterExpression : ComponentBase
         Node.Value    = null;
 
         _valueKey++;
-        _focusValue = true;
+        _focusValue = false;
 
         await OnChanged.InvokeAsync();
     }
 
-    /// <summary>Обрабатывает смену оператора. Переносит фокус на редактор значения.</summary>
+    /// <summary>Обрабатывает смену оператора. Фокус переводит общий контрол после принятия выбора.</summary>
     private async Task OnOperatorChanged(ColumnFilterOperator op)
     {
         Node.Operator = op;
 
         _valueKey++;
-        _focusValue = true;
+        _focusValue = false;
 
         await OnChanged.InvokeAsync();
     }

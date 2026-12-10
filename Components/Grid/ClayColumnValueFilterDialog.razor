@@ -1,3 +1,6 @@
+@using Clayzor.Lib.Web.Controls.Components
+@implements IDisposable
+@inject IServiceProvider Services
 @using MudBlazor
 @using Clayzor.Lib.Web.Controls.Components.Filter
 
@@ -21,15 +24,20 @@
             }
             else if (_result is null)
             {
-                <MudText Typo="Typo.body2" Color="Color.Error">Ошибка загрузки значений.</MudText>
+                <MudAlert Severity="Severity.Error">
+                    <div>Не удалось загрузить значения.</div>
+                    <MudButton OnClick="LoadAsync" Size="Size.Small">Повторить</MudButton>
+                    <ClayInlineErrorDetails Text="@_readErrorDetails" />
+                </MudAlert>
             }
             else
             {
                 @* ── Контекстный список условий (треб. 7) ───────── *@
-                @if (_availableOperators.Count > 1 && ColumnType != ColumnType.Boolean)
+                @if (_availableOperators.Count > 1 && _descriptor.Kind != ColumnType.Boolean)
                 {
                     <div style="display:flex;align-items:center">
                         <MudMenu Dense="true"
+                                 PopoverClass="clay-filter-operator-popover"
                                  AnchorOrigin="Origin.TopRight"
                                  TransformOrigin="Origin.TopLeft">
                             <ActivatorContent Context="menuCtx">
@@ -82,6 +90,10 @@
                         Фильтр по уникальным значениям недоступен: значений больше 100.
                     </MudText>
                 }
+                else if (!HasValues)
+                {
+                    <MudText Typo="Typo.body2">Нет значений для фильтрации.</MudText>
+                }
                 else
                 {
                     @* ── «Выделить все» — sticky, tri-state (треб. 6) ── *@
@@ -118,7 +130,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" Variant="Variant.Text" Size="Size.Small">Отмена</MudButton>
-        @if (!_loading && _result is not null && !_result.Capped && ExistingConditionFilter is null)
+        @if (!_loading && _result is not null && !_result.Capped && HasValues && ExistingConditionFilter is null)
         {
             <MudButton Color="Color.Primary"
                        Variant="Variant.Filled"
@@ -159,6 +171,9 @@
     /// <summary>Тип данных колонки.</summary>
     [Parameter] public ColumnType ColumnType { get; set; } = ColumnType.Text;
 
+    /// <summary>Метаданные колонки, включая специализированные типы динамического грида.</summary>
+    [Parameter] public ColumnTypes.ColumnTypeDescriptor? ColumnDescriptor { get; set; }
+
     /// <summary>Пользовательская подпись true для булевой колонки. null → «Да».</summary>
     [Parameter] public string? BoolTrueLabel { get; set; }
 
@@ -185,13 +200,16 @@
     // ── Состояние ──────────────────────────────────────────────────────────
 
     private bool _loading;
+    private bool _disposed;
+    private string? _readErrorDetails;
+    private bool HasValues => _result is { } result && (result.Values.Count != 0 || result.HasBlanks);
     private DistinctValuesResult? _result;
     private ColumnTypes.ColumnTypeDescriptor _descriptor = null!;
     private IReadOnlyList<ColumnFilterOperator> _availableOperators = [];
     private HashSet<object?> _checkedValues = [];
     private bool _blankChecked;
 
-    private string _conditionsLabel => ColumnType switch
+    private string _conditionsLabel => _descriptor.Kind switch
     {
         ColumnType.Text    => "Текстовые фильтры",
         ColumnType.Number  => "Числовые фильтры",
@@ -205,21 +223,37 @@
     /// <summary>Ленивая загрузка значений при открытии диалога.</summary>
     protected override async Task OnInitializedAsync()
     {
-        _descriptor = ColumnTypes.ColumnTypeRegistry.FromKind(ColumnType);
+        _descriptor = ColumnDescriptor ?? ColumnTypes.ColumnTypeRegistry.FromKind(ColumnType);
         _availableOperators = (IReadOnlyList<ColumnFilterOperator>?)_descriptor.Operators ?? [];
 
-        if (LoadValues is not null)
-        {
-            _loading = true;
-            StateHasChanged();
-            _result = await LoadValues();
-            _loading = false;
-        }
-        else
-        {
-            _result = new DistinctValuesResult();
-        }
+        await LoadAsync();
+    }
 
+    private async Task LoadAsync()
+    {
+        if (_disposed || _loading) return;
+        _loading = true;
+        _readErrorDetails = null;
+        _result = null;
+        try
+        {
+            var result = LoadValues is { } load ? await load() : new DistinctValuesResult();
+            if (_disposed) return;
+            _result = result;
+        }
+        catch (Exception exception) when (exception is Microsoft.Data.SqlClient.SqlException or InvalidOperationException or TimeoutException or OperationCanceledException)
+        {
+            if (!_disposed)
+            {
+                var errors = Services.GetService(typeof(ClayErrorService)) as ClayErrorService ?? new ClayErrorService();
+                _readErrorDetails = errors.PresentInline(exception);
+            }
+            return;
+        }
+        finally { _loading = false; }
+
+        _checkedValues.Clear();
+        _blankChecked = false;
         // Восстановить галочки из ExistingValueFilter
         if (ExistingValueFilter is not null && _result is not null)
         {
@@ -277,7 +311,7 @@
 
     private void ToggleSelectAll()
     {
-        if (_result is null) return;
+        if (_loading || _result is null || _result.Capped || !HasValues || ExistingConditionFilter is not null) return;
         if (IsSelectAllState == true)            // сейчас всё → снять всё
         {
             _checkedValues.Clear();
@@ -318,7 +352,7 @@
 
     private void Apply()
     {
-        if (_result is null) return;
+        if (_loading || _result is null || _result.Capped || !HasValues || ExistingConditionFilter is not null) return;
 
         var total = _result.Values.Count;
         var chosen = _checkedValues;
@@ -360,4 +394,7 @@
 
         MudDialog?.Close(DialogResult.Ok<object>(vf));
     }
+
+    /// <inheritdoc />
+    public void Dispose() => _disposed = true;
 }

@@ -19,16 +19,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// WHERE + параметры текущего запроса (поиск + фильтр). Собирается так же,
     /// как в LoadDynamicData — экспорт обязан выгружать ровно то, что видно в гриде.
     /// </summary>
-    private (string? Where, DynamicParameters Params) BuildDynamicExportWhere()
-    {
-        var query = _lastQuery;
-        var dp    = new DynamicParameters();
-        dp.Add("search", $"%{query.SearchText}%");     // GF16
-
-        var searchWhere = query.BuildWhereClause(_opt.SearchColumns);
-        var filterWhere = BuildDynamicFilter(query.CompositeFilter, dp);
-        return (ClayDataQuery.CombineWhere(searchWhere, filterWhere), dp);
-    }
+    private (string? Where, DynamicParameters Params) BuildDynamicExportWhere() => BuildDynamicReadWhere(_lastQuery);
 
     /// <summary>SELECT всех строк источника без ROW_NUMBER() и пагинации.</summary>
     private string BuildDynamicSelectAllSql(string? where, string? orderBy)
@@ -59,7 +50,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         // ORDER BY с группировкой начинается с группировочных колонок (ClayDataQuery.BuildOrderBy),
         // а BuildInterleavedHeaders требует строки, отсортированные по уровням. Поэтому здесь
         // полный orderBy, а НЕ BuildDetailOrder (тот выбрасывает группировочные колонки).
-        var orderBy = query.BuildOrderBy(_opt.DefaultOrder);
+        var orderBy = query.BuildOrderBy(_opt.DefaultOrder, AllowedOrderExpressions());
 
         // Счётчики групп — из дерева последней загрузки (ComputeParentCounts уже вызван
         // в LoadDynamicGroupedData). Второй агрегатный запрос не нужен.
@@ -130,19 +121,21 @@ public partial class ClayGrid<TEntity> where TEntity : class
         => covered.Any(k => fullKey == k || fullKey.StartsWith(k + ''));
 
     /// <summary>Все строки по текущему запросу, без пагинации.</summary>
-    public async Task<List<IClayGridRow>> BuildDynamicExportRowsForAll()
+    public Task<List<IClayGridRow>> BuildDynamicExportRowsForAll() => BuildDynamicExportRowsForAll(requireRowsRead: false);
+
+    private async Task<List<IClayGridRow>> BuildDynamicExportRowsForAll(bool requireRowsRead)
     {
         var query = _lastQuery;
         var (where, dp) = BuildDynamicExportWhere();
-        var orderBy     = query.BuildOrderBy(_opt.DefaultOrder);
+        var orderBy     = query.BuildOrderBy(_opt.DefaultOrder, AllowedOrderExpressions());
 
         if (!query.GroupEnabled || query.GroupColumns.Count == 0)
         {
-            var rows = await DynamicSql.QueryRowsAsync(Db, BuildDynamicSelectAllSql(where, orderBy), dp);
+            var rows = await DynamicSql.QueryRowsAsync(Db, BuildDynamicSelectAllSql(where, orderBy), dp, required: requireRowsRead);
             return rows.Select(r => (IClayGridRow)new ClayDynamicRow(r)).ToList();
         }
 
-        return await BuildDynamicGroupedExportRows(where, dp, orderBy, idFilter: null);
+        return await BuildDynamicGroupedExportRows(where, dp, orderBy, idFilter: null, requireRowsRead);
     }
 
     /// <summary>
@@ -150,17 +143,24 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// для групп, где есть хотя бы одна выбранная запись (счётчик в заголовке — ПОЛНЫЙ
     /// размер группы, как в статике).
     /// </summary>
-    public async Task<List<IClayGridRow>> BuildDynamicExportRowsForSelected(IReadOnlyCollection<int> selectedIds)
+    public Task<List<IClayGridRow>> BuildDynamicExportRowsForSelected(IReadOnlyCollection<int> selectedIds) =>
+        BuildDynamicExportRowsForSelected(selectedIds, requireRowsRead: false);
+
+    private async Task<List<IClayGridRow>> BuildDynamicExportRowsForSelected(IReadOnlyCollection<int> selectedIds, bool requireRowsRead)
     {
         if (selectedIds.Count == 0) return [];
 
         var idColumn = _dynamicDef?.IdColumn;
         if (string.IsNullOrWhiteSpace(idColumn) || !_dynamicKnownColumns.Contains(idColumn))
-            return [];      // белый список: IdColumn идёт в текст SQL
+        {
+            if (requireRowsRead)
+                throw new InvalidOperationException("Не удалось определить колонку идентификатора выбранных записей.");
+            return [];
+        }
 
         var query = _lastQuery;
         var (where, dp) = BuildDynamicExportWhere();
-        var orderBy     = query.BuildOrderBy(_opt.DefaultOrder);
+        var orderBy     = query.BuildOrderBy(_opt.DefaultOrder, AllowedOrderExpressions());
 
         var idParams = new List<string>();
         int idx = 0;
@@ -175,11 +175,11 @@ public partial class ClayGrid<TEntity> where TEntity : class
         if (!query.GroupEnabled || query.GroupColumns.Count == 0)
         {
             var fullWhere = ClayDataQuery.CombineWhere(where, idFilter);
-            var rows = await DynamicSql.QueryRowsAsync(Db, BuildDynamicSelectAllSql(fullWhere, orderBy), dp);
+            var rows = await DynamicSql.QueryRowsAsync(Db, BuildDynamicSelectAllSql(fullWhere, orderBy), dp, required: requireRowsRead);
             return rows.Select(r => (IClayGridRow)new ClayDynamicRow(r)).ToList();
         }
 
-        return await BuildDynamicGroupedExportRows(where, dp, orderBy, idFilter);
+        return await BuildDynamicGroupedExportRows(where, dp, orderBy, idFilter, requireRowsRead);
     }
 
     /// <summary>
@@ -190,13 +190,13 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// выбранные записи.
     /// </summary>
     private async Task<List<IClayGridRow>> BuildDynamicGroupedExportRows(
-        string? where, DynamicParameters dp, string orderBy, string? idFilter)
+        string? where, DynamicParameters dp, string orderBy, string? idFilter, bool requireRowsRead)
     {
         var exprs = _lastQuery.GroupColumns.ToList();
 
         // Запрос 1: агрегат — БЕЗ idFilter, счётчики должны быть по всей группе
         var groupSql   = ClayGroupingEngine.BuildGroupAggregateSql(_opt.SelectSql, exprs, where, _lastQuery.SortColumns);
-        var rawGroups  = await DynamicSql.QueryRowsAsync(Db, groupSql, dp);
+        var rawGroups  = await DynamicSql.QueryRowsAsync(Db, groupSql, dp, required: requireRowsRead);
         var groupRows  = ClayGroupRowMapper.MapRows(rawGroups, exprs.Count);
         var aggregates = ClayGroupingEngine.BuildAggregates(groupRows);
         var roots      = ClayGroupingEngine.BuildTree(aggregates);
@@ -207,7 +207,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         // Запрос 2: строки — С idFilter, если он есть
         var rowsWhere = idFilter is null ? where : ClayDataQuery.CombineWhere(where, idFilter);
-        var rawRows   = await DynamicSql.QueryRowsAsync(Db, BuildDynamicSelectAllSql(rowsWhere, orderBy), dp);
+        var rawRows   = await DynamicSql.QueryRowsAsync(Db, BuildDynamicSelectAllSql(rowsWhere, orderBy), dp, required: requireRowsRead);
 
         // C# interleaving (GN4 — ClayGroupingEngine.BuildInterleavedHeaders)
         var result = new List<IClayGridRow>();
@@ -260,7 +260,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     private async Task<string> BuildDynamicPrintHtmlForAll(
         IReadOnlyList<ClayColumnMeta> columns, string? filterDescription, string? groupDescription)
     {
-        var rows = await BuildDynamicExportRowsForAll();
+        var rows = await BuildDynamicExportRowsForAll(requireRowsRead: true);
         return ClayGridPrintHtmlGenerator.Build(
             _opt.Title, columns, rows, CreateDynamicCellReader(),
             filterDescription, groupDescription);
@@ -270,7 +270,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         IReadOnlyList<ClayColumnMeta> columns, IReadOnlyCollection<int> selectedIds,
         string? filterDescription, string? groupDescription)
     {
-        var rows = await BuildDynamicExportRowsForSelected(selectedIds);
+        var rows = await BuildDynamicExportRowsForSelected(selectedIds, requireRowsRead: true);
         return ClayGridPrintHtmlGenerator.Build(
             _opt.Title, columns, rows, CreateDynamicCellReader(),
             filterDescription, groupDescription);
@@ -310,7 +310,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
             var bytes = ClayGridExcelGenerator.ExportToExcel(
                 request.Title, columns, rowsToExport, CreateDynamicCellReader(),
-                DynamicExpandedGroups, request.FilterDescription, request.GroupDescription);
+                DynamicExpandedGroups, request.FilterDescription, request.GroupDescription, request.Theme);
 
             var base64   = Convert.ToBase64String(bytes);
             var fileName = $"{ClayGridExportFileName.Sanitize(request.Title)}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
@@ -321,7 +321,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         catch (Exception ex)
         {
             // При connectivity-ошибке оверлей уже виден — снекбар не показываем
-            if (!ErrorService.IsCurrentErrorConnectivity)
+            if (!ErrorService.IsCurrentErrorConnectivity && !ClayErrorService.IsSqlFailure(ex))
                 Snackbar.Add($"Ошибка выгрузки: {ex.Message}", Severity.Error);
         }
     }

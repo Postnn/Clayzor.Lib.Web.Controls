@@ -17,12 +17,23 @@ public partial class ClaySelect<TItem, TValue>
     private TItem? _itemBeforeEdit;
     private TValue? _valueBeforeEdit;
     private bool _hasEditBackup;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+    private string? _readErrorDetails;
+
+    private async Task PublishReadErrorAsync(ClaySelectReadError error)
+    {
+        _readError = error;
+        var errors = Services.GetService(typeof(ClayErrorService)) as ClayErrorService ?? new ClayErrorService();
+        _readErrorDetails = errors.PresentInline(error.Exception);
+        await ReadError.InvokeAsync(error);
+    }
+
     private ClaySelectReadError? _readError;
 
     /// <summary>
     /// Признак открытого списка результатов.
     /// </summary>
-    protected bool IsOpen => _open;
+    protected bool IsOpen => _open && !HasReadError;
 
     /// <summary>
     /// Признак выполняющегося поиска.
@@ -32,11 +43,23 @@ public partial class ClaySelect<TItem, TValue>
     /// <summary>Признак ожидаемой ошибки Search/GetById с доступным retry.</summary>
     protected bool HasReadError => _readError is not null;
 
+    /// <summary>Локальный повтор читает запрос поиска или подпись уже установленного значения.</summary>
+    protected bool CanRetryRead => !_disposed && !_options.Disabled &&
+        (_readError?.Operation switch
+        {
+            ClaySelectReadOperation.Search => IsMutable,
+            ClaySelectReadOperation.Resolve => true,
+            _ => false,
+        });
+
+    /// <summary>Отклонённый внешний выбор нужно повторить в исходном окне, не в родителе.</summary>
+    protected bool IsExternalReadError => _readError?.Operation == ClaySelectReadOperation.ExternalResolve;
+
     /// <summary>Повторяет только failed read и никогда не выполняет auto-select по кнопке retry.</summary>
     protected async Task RetryReadAsync()
     {
         var error = _readError;
-        if (error is null || _disposed)
+        if (error is null || !CanRetryRead)
             return;
         if (error.Operation == ClaySelectReadOperation.Search)
             await SearchAsync(error.SearchText ?? string.Empty, false);
@@ -73,7 +96,7 @@ public partial class ClaySelect<TItem, TValue>
     /// Идентификатор активной строки для связи combobox с экранным диктором.
     /// </summary>
     protected string? ActiveDescendant =>
-        _open && !_loading && _activeIndex >= 0 && _activeIndex < _results.Count
+        IsOpen && !_loading && _activeIndex >= 0 && _activeIndex < _results.Count
             ? GetOptionId(_activeIndex)
             : null;
 
@@ -151,7 +174,11 @@ public partial class ClaySelect<TItem, TValue>
             return;
         }
 
-        await SearchAsync(_text, false);
+        // The trigger suppresses mousedown to avoid blur while the popup is open.
+        // On first opening it must move focus from the previous editor to this input.
+        await FocusAsync();
+        if (IsMutable && !_disposed)
+            await SearchAsync(_text, false);
     }
 
     /// <summary>
@@ -159,7 +186,7 @@ public partial class ClaySelect<TItem, TValue>
     /// </summary>
     protected async Task SelectResultAsync(TItem item)
     {
-        if (_open && !_loading && _results.Contains(item))
+        if (IsOpen && !_loading && _results.Contains(item))
             await SelectConfirmedItemAsync(item);
     }
 
@@ -190,7 +217,7 @@ public partial class ClaySelect<TItem, TValue>
         _open = false;
         _activeIndex = -1;
         Touched = true;
-        if (IsMutable)
+        if (IsMutable && !HasReadError)
             await SearchAsync(searchText, true, false);
         if (_hasEditBackup && Value is null && string.IsNullOrWhiteSpace(_text))
         {
@@ -216,24 +243,26 @@ public partial class ClaySelect<TItem, TValue>
         switch (args.Key)
         {
             case "ArrowDown":
-                if (_open && _results.Count > 0)
+                if (IsOpen && _results.Count > 0)
                 {
                     _activeIndex = Math.Min(_activeIndex + 1, _results.Count - 1);
                     await EnsureVisibleAsync(GetOptionId(_activeIndex));
                 }
                 break;
             case "ArrowUp":
-                if (_open && _results.Count > 0)
+                if (IsOpen && _results.Count > 0)
                 {
                     _activeIndex = Math.Max(_activeIndex - 1, 0);
                     await EnsureVisibleAsync(GetOptionId(_activeIndex));
                 }
                 break;
             case "Enter":
-                if (_open && _activeIndex >= 0 && _activeIndex < _results.Count)
+                if (IsOpen && _activeIndex >= 0 && _activeIndex < _results.Count)
                     await SelectConfirmedItemAsync(_results[_activeIndex]);
                 else if (!_open && !HasCurrentSelectionText())
                     await SearchAsync(_text, true);
+                else if (!_open && !HasErrors)
+                    await CompleteSelectionAdvanceAsync(await CaptureSelectionAdvanceAsync());
                 break;
             case "Escape":
                 await RestorePreviousSelectionAsync();
@@ -346,15 +375,16 @@ public partial class ClaySelect<TItem, TValue>
                 if (!TryFindStaticItem(value, out item) && DataSource is { } source)
                 {
                     try { item = await source.GetByIdAsync(value, token); }
-                    catch (Exception ex) when (Current())
+                    catch (Exception ex)
                     {
-                        _readError = new ClaySelectReadError(ClaySelectReadOperation.Resolve, ex, null);
-                        await ReadError.InvokeAsync(_readError);
+                        if (!Current()) return;
+
+                        await PublishReadErrorAsync(new ClaySelectReadError(ClaySelectReadOperation.ExternalResolve, ex, null));
+                        if (!Current()) return;
                         StateHasChanged();
                         decision = ClaySelectReturnDecision.Rejected;
                         return;
                     }
-                    catch (OperationCanceledException) when (!Current()) { return; }
                 }
 
                 if (item is not null && !EqualityComparer<TValue?>.Default.Equals(ValueSelector(item), value))
@@ -449,6 +479,9 @@ public partial class ClaySelect<TItem, TValue>
 
         CancelSearch();
         _readError = null;
+        _results.Clear();
+        _hasMore = false;
+        _activeIndex = -1;
         var version = _searchVersion;
         if (searchText.Length < _options.MinSearchLength)
         {
@@ -466,7 +499,6 @@ public partial class ClaySelect<TItem, TValue>
         }
         _open = openPopup;
         _loading = true;
-        _activeIndex = -1;
         await InvokeAsync(StateHasChanged);
         if (!IsCurrentSearch(version, cts))
             return;
@@ -495,8 +527,8 @@ public partial class ClaySelect<TItem, TValue>
         {
             if (!IsCurrentSearch(version, cts))
                 return;
-            _readError = new ClaySelectReadError(ClaySelectReadOperation.Search, ex, searchText);
-            await ReadError.InvokeAsync(_readError);
+            _open = false;
+            await PublishReadErrorAsync(new ClaySelectReadError(ClaySelectReadOperation.Search, ex, searchText));
             return;
         }
         finally
@@ -508,14 +540,18 @@ public partial class ClaySelect<TItem, TValue>
         if (!IsCurrentSearch(version, cts))
             return;
 
-        _results.Clear();
         _results.AddRange(result.Items.Take(_options.MaxItems));
         _hasMore = result.HasMore || result.Items.Count > _options.MaxItems;
         _activeIndex = _results.Count > 0 ? 0 : -1;
 
         if (allowAutoSelect && !string.IsNullOrWhiteSpace(searchText) && !_hasMore &&
             TryGetAutoSelection(searchText, out var selected))
-            await SelectItemAsync(selected!);
+        {
+            if (openPopup)
+                await SelectConfirmedItemAsync(selected!);
+            else
+                await SelectItemAsync(selected!);
+        }
     }
 
     private bool IsCurrentSearch(int version, CancellationTokenSource cts) =>

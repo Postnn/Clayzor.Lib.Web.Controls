@@ -19,7 +19,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     private const string SelectColumnKey = "__clay_select";
 
     /// <summary>Единая фиксированная ширина сервисной колонки для всех режимов грида.</summary>
-    private static string GetServiceColumnStyle() => "width:88px;min-width:88px;max-width:88px";
+    private static string GetServiceColumnStyle() => "width:56px;min-width:56px;max-width:56px";
 
     private bool HasServiceColumn => _opt.EditDialogType is not null || HasDynamicEdit || RowActions is not null
         || OnAdd.HasDelegate && !_opt.ShowToolbar && _opt.ShowAddButton;
@@ -442,6 +442,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
     private async Task OpenColumnSettings()
     {
+        var definition = _dynamicDef;
         _columnOrderSnapshot = [.._columnOrder];
 
         var items = BuildColumnSettingsItems();
@@ -460,6 +461,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         };
         var dialog = await DialogService.ShowExAsync<ClayColumnSettingsDialog>("Настройка колонок", parameters, options);
         var result = await dialog.Result;
+        if (!ReferenceEquals(definition, _dynamicDef)) return;
         if (result is not null && !result.Canceled && result.Data is List<ColumnSettingsItem> updatedItems)
         {
             // Снапшоты для определения, изменилось ли что-то кроме быстрого поиска
@@ -671,8 +673,13 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
     Task IClayGrid.AddGroupAsync(string sqlName)  => AddGroupColumn(sqlName);
 
-    Task IClayGrid.AddFilterAsync(string sqlName)
-        => OpenFilterDialog(sqlName, _columnBySqlName.TryGetValue(sqlName, out var m) ? m.DisplayName : sqlName);
+    async Task IClayGrid.AddFilterAsync(string sqlName)
+    {
+        if (!_filterTrayExpanded)
+            await ToggleFilterTray();
+
+        await OpenFilterDialog(sqlName, _columnBySqlName.TryGetValue(sqlName, out var m) ? m.DisplayName : sqlName);
+    }
 
     void IClayGrid.RegisterColumnInOrder(int columnId)
     {

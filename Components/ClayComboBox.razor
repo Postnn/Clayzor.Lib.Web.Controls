@@ -13,7 +13,7 @@
                Label=""
                Variant="@Variant"
                Required="@Required"
-               RequiredError="@RequiredError"
+               RequiredError="@ClayRequiredFeedback.Resolve(RequiredError)"
                Class="@(Required && string.IsNullOrEmpty(ToStringFunc(Value)) ? $"clay-form-field clay-required-empty {Class}" : $"clay-form-field {Class}")"
                Margin="Margin.Dense"
                Dense="true"
@@ -54,7 +54,7 @@
     /// <summary>Размещение подписи над полем или слева от него.</summary>
     [Parameter] public ClayLabelPlacement LabelPlacement { get; set; } = ClayLabelPlacement.Above;
     /// <summary>После подтверждения выбора переводит фокус внутри активной области формы.</summary>
-    [Parameter] public bool AdvanceFocusOnSelection { get; set; }
+    [Parameter] public bool AdvanceFocusOnSelection { get; set; } = true;
 
     /// <inheritdoc />
     protected override void OnInitialized() => _focus = new(JS);

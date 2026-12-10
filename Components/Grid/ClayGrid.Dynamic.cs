@@ -141,10 +141,10 @@ public partial class ClayGrid<TEntity> where TEntity : class
             await InitDynamicMode();
             _currentDynamicKey = key;   // только после normal completion (CGFR1.1)
         }
-        catch (SqlException exception)
+        catch (SqlException)
         {
             _currentDynamicKey = null;
-            ShowDynamicLoadError(exception);
+            ShowDynamicLoadError();
         }
         catch
         {
@@ -267,10 +267,6 @@ public partial class ClayGrid<TEntity> where TEntity : class
             Db, gridId, opt.SettingsTable, opt.ColumnsTable, opt.Schema);
         if (_dynamicDef is null)
         {
-            // Если ошибка connectivity — оверлей переподключения всё покажет,
-            // не выводим ложное «Грид не найден»
-            if (ErrorService.IsCurrentErrorConnectivity)
-                return;
             _dynamicError = $"Грид не найден: запрос №{gridId} отсутствует в «{opt.SettingsTable}».";
             return;
         }
@@ -565,7 +561,11 @@ public partial class ClayGrid<TEntity> where TEntity : class
     private async Task HandleDynamicEdit(IDetailRow detail)
     {
         var idVal = GetRowIdValue(detail.Item);
-        if (idVal is null) return;
+        if (idVal is null)
+        {
+            Snackbar.Add("Не удалось определить идентификатор записи.", Severity.Error);
+            return;
+        }
         var url = BuildDynamicEditUrl(_dynamicEditUrl!, idVal);
         await OpenDynamicFormAsync(url, _dynamicEditUrl!);
     }
@@ -576,16 +576,19 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
     private async Task OpenDynamicFormAsync(string url, string formKey)
     {
-        if (!await FormWindows.OpenAsync(url, formKey))
+        if (!await FormWindows.OpenAsync(url, formKey,
+                refreshRegistrationId: _opt.RegisterChildRefresh ? _formWindowRegistrationId : null))
             Snackbar.Add("Разрешите всплывающие окна для открытия формы редактирования", Severity.Warning);
     }
 
     /// <summary>Обновляет данные текущего грида после сохранения дочерней формы без перезагрузки страницы.</summary>
     [Microsoft.JSInterop.JSInvokable]
-    public async Task RefreshFromChildAsync()
+    public async Task<bool> RefreshFromChildAsync()
     {
-        if (_opt.Dynamic)
-            await NotifyQueryChanged();
+        if (!_opt.Dynamic || _dynamicDef is not { } definition) return false;
+        var context = _opt.DynamicContext;
+        await NotifyQueryChanged();
+        return ReferenceEquals(definition, _dynamicDef) && Equals(context, _opt.DynamicContext) && _dynamicError is null;
     }
 
     /// <summary>Единый обработчик клика по кнопке «+» (статический + динамический).</summary>
@@ -605,29 +608,57 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <summary>Обработчик клика по кнопке удаления строки.</summary>
     private async Task HandleDynamicDelete(object? rowItem)
     {
+        var definition = _dynamicDef;
+        var deleteSql = _dynamicDeleteSql;
+        if (definition is null || deleteSql is null) return;
+
         var idVal = GetRowIdValue(rowItem);
-        if (idVal is null || _dynamicDeleteSql is null) return;
+        if (idVal is null)
+        {
+            Snackbar.Add("Не удалось определить идентификатор записи.", Severity.Error);
+            return;
+        }
 
         var parameters = new DialogParameters<ConfirmDialog>
         {
-            { x => x.Message, "Удалить запись?" }
+            { x => x.Message, "Вы уверены, что хотите удалить эту запись?" },
+            { x => x.ConfirmText, "Да" },
+            { x => x.CancelText, "Нет" },
         };
         var options = new DialogOptionsEx { DragMode = MudDialogDragMode.Simple };
-        var dialog = await DialogService.ShowExAsync<ConfirmDialog>("Подтверждение", parameters, options);
+        var dialog = await DialogService.ShowExAsync<ConfirmDialog>("Внимание!", parameters, options);
         var result = await dialog.Result;
         if (result is null || result.Canceled) return;
+        if (!ReferenceEquals(definition, _dynamicDef))
+        {
+            Snackbar.Add("Список изменился. Удаление отменено.", Severity.Warning);
+            return;
+        }
 
-        await DynamicSql.ExecuteAsync(Db, _dynamicDeleteSql, new { id = idVal });
-        await NotifyQueryChanged();
+        try
+        {
+            await DynamicSql.ExecuteAsync(Db, deleteSql, new { id = idVal });
+        }
+        catch (SqlException)
+        {
+            // DbManager already supplied the executed command and failure to ClayErrorBar.
+            return;
+        }
+
+        if (ReferenceEquals(definition, _dynamicDef))
+            await NotifyQueryChanged();
     }
 
     /// <summary>Извлекает значение ID строки из словаря-строки по IdColumn.</summary>
     private string? GetRowIdValue(object? rowItem)
     {
-        if (_dynamicDef is null) return null;
+        if (string.IsNullOrWhiteSpace(_dynamicDef?.IdColumn)) return null;
         if (rowItem is IReadOnlyDictionary<string, object?> dict
-            && dict.TryGetValue(_dynamicDef.IdColumn!, out var v) && v is not null)
-            return v.ToString();
+            && dict.TryGetValue(_dynamicDef.IdColumn, out var v) && v is not null and not DBNull)
+        {
+            var id = v.ToString();
+            return string.IsNullOrWhiteSpace(id) ? null : id;
+        }
         return null;
     }
 
@@ -675,38 +706,15 @@ public partial class ClayGrid<TEntity> where TEntity : class
         {
             await LoadDynamicDataCore(query);
         }
-        catch (SqlException exception)
+        catch (SqlException)
         {
-            ShowDynamicLoadError(exception);
+            ShowDynamicLoadError();
         }
     }
 
-    private void ShowDynamicLoadError(SqlException exception) =>
-        _dynamicError = $"Не удалось загрузить данные запроса {_opt.Title} #{_dynamicGridId}.\n" +
-            $"Ошибка: {exception.Message}\n" +
-            $"Строка подключения: {MaskConnectionStringPassword(Db.ConnectionString)}";
-
-    internal static string MaskConnectionStringPassword(string connectionString)
+    private void ShowDynamicLoadError()
     {
-        if (string.IsNullOrWhiteSpace(connectionString)) return string.Empty;
-        if (!System.Text.RegularExpressions.Regex.IsMatch(
-                connectionString, @"(?i)(?:^|;)\s*(?:password|pwd)\s*="))
-            return connectionString;
-        try
-        {
-            var builder = new SqlConnectionStringBuilder(connectionString);
-            var passwordKeys = builder.Keys.Cast<string>()
-                .Where(key => string.Equals(key, "Password", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(key, "Pwd", StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            foreach (var key in passwordKeys) builder[key] = "***";
-            return builder.ConnectionString;
-        }
-        catch (ArgumentException)
-        {
-            return System.Text.RegularExpressions.Regex.Replace(
-                connectionString, @"(?i)((?:password|pwd)\s*=\s*)[^;]*", "$1***");
-        }
+        _dynamicError = $"Не удалось загрузить данные запроса {_opt.Title} #{_dynamicGridId}.";
     }
 
     private async Task RetryDynamicAsync()
@@ -724,31 +732,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
             // NotifyQueryChanged собирает query без ExpandedGroups (в статике их владелец — страница).
             query.ExpandedGroups = _dynamicExpandedGroups;
 
-            var dp = new DynamicParameters();
-
-            // Быстрый поиск: строим WHERE с учётом типов колонок, CAST/CONVERT и ESCAPE
-            string? searchWhere = null;
-            if (_opt.SearchColumns is { Length: > 0 } && !string.IsNullOrWhiteSpace(query.SearchText))
-            {
-                var escapedText = EscapeLikePattern(query.SearchText);
-                dp.Add("q", $"%{escapedText}%");
-
-                var colByName = _dynamicCols.ToDictionary(c => c.Column, c => c, StringComparer.OrdinalIgnoreCase);
-                var exprs = _opt.SearchColumns
-                    .Select(col => colByName.TryGetValue(col, out var def)
-                        ? BuildSearchLikeExpr(col, def.Type, def.Format)
-                        : $"{col} LIKE @q ESCAPE '\\'")
-                    .ToList();
-                searchWhere = exprs.Count > 0 ? $"({string.Join(" OR ", exprs)})" : null;
-            }
-            else if (!string.IsNullOrWhiteSpace(query.SearchText))
-            {
-                // Строка поиска есть, но SearchColumns пуст — убираем условие поиска
-                query.SearchText = null;
-            }
-
-            var filterWhere = BuildDynamicFilter(query.CompositeFilter, dp);
-            var where       = ClayDataQuery.CombineWhere(searchWhere, filterWhere);
+            if (_opt.SearchColumns is not { Length: > 0 }) query.SearchText = null;
+            var (where, dp) = BuildDynamicReadWhere(query);
 
             if (query.GroupEnabled && query.GroupColumns.Count > 0)
                 await LoadDynamicGroupedData(query, where, dp);
@@ -758,6 +743,30 @@ public partial class ClayGrid<TEntity> where TEntity : class
             // Сохраняем состояние после каждой загрузки данных
             await SaveDynamicState();
         });
+    }
+
+    private (string? Where, DynamicParameters Params) BuildDynamicReadWhere(ClayDataQuery query)
+    {
+        var dp = new DynamicParameters();
+
+        // Быстрый поиск: строим WHERE с учётом типов колонок, CAST/CONVERT и ESCAPE
+        string? searchWhere = null;
+        if (_opt.SearchColumns is { Length: > 0 } && !string.IsNullOrWhiteSpace(query.SearchText))
+        {
+            var escapedText = EscapeLikePattern(query.SearchText);
+            dp.Add("q", $"%{escapedText}%");
+
+            var colByName = _dynamicCols.ToDictionary(c => c.Column, c => c, StringComparer.OrdinalIgnoreCase);
+            var exprs = _opt.SearchColumns
+                .Select(col => colByName.TryGetValue(col, out var def)
+                    ? BuildSearchLikeExpr(col, def.Type, def.Format)
+                    : $"{col} LIKE @q ESCAPE '\\'")
+                .ToList();
+            searchWhere = exprs.Count > 0 ? $"({string.Join(" OR ", exprs)})" : null;
+        }
+
+        var filterWhere = BuildDynamicFilter(query.CompositeFilter, dp);
+        return (ClayDataQuery.CombineWhere(searchWhere, filterWhere), dp);
     }
 
     /// <summary>Плоский режим: страница строк без группировки.</summary>
@@ -771,7 +780,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         var orderBy = query.BuildOrderBy(_opt.DefaultOrder, AllowedOrderExpressions());
 
-        TotalCount = await DynamicSql.QueryCountAsync(Db, _opt.SelectSql, where, dp);
+        TotalCount = await DynamicSql.QueryCountAsync(Db, _opt.SelectSql, where, dp, required: true);
 
         // Кламп страницы: после сужающего фильтра PageNumber мог уйти за диапазон
         var totalPages = query.PageSize > 0 && TotalCount > 0
@@ -788,7 +797,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         }
 
         var rows = await DynamicSql.QueryPagedRowsAsync(
-            Db, _opt.SelectSql, where, orderBy, dp, query.PageNumber, query.PageSize);
+            Db, _opt.SelectSql, where, orderBy, dp, query.PageNumber, query.PageSize, required: true);
         Items = rows.Select(r => (TEntity)(object)new ClayDynamicRow(r)).ToList();
     }
 
@@ -805,6 +814,9 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// </summary>
     private int? ResolveSharedId()
     {
+        if (_opt.SharedHostContext is { } context &&
+            context.Any(item => !string.Equals(Query[item.Key], item.Value, StringComparison.Ordinal)))
+            return null;
         var val = Query[ClayShareUrlBuilder.SharedIdParam];
         if (string.IsNullOrEmpty(val)) return null;
         if (!int.TryParse(val, out var sid)) return -1; // не число → ошибка
@@ -921,17 +933,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <summary>Переходит на текущий грид без sharedId (полная перезагрузка).</summary>
     private void OpenWithoutSharedId()
     {
-        var cleanUrl = ClayShareUrlBuilder.BuildShareUrl(Nav.Uri, DynamicOpts.Value.GridIdQueryParam, 0);
-        // Убираем sharedId из чистого URL (BuildShareUrl добавляет sharedId=0)
-        var uri = new Uri(cleanUrl);
-        var baseUrl = uri.GetLeftPart(UriPartial.Path);
-        var qs = System.Web.HttpUtility.ParseQueryString(uri.Query);
-        qs.Remove(ClayShareUrlBuilder.SharedIdParam);
-        var gridIdVal = qs[DynamicOpts.Value.GridIdQueryParam];
-        qs.Clear();
-        if (gridIdVal is not null)
-            qs[DynamicOpts.Value.GridIdQueryParam] = gridIdVal;
-        var finalUrl = qs.Count > 0 ? $"{baseUrl}?{qs}" : baseUrl;
+        var finalUrl = BuildSharedUrl(null);
         Nav.NavigateTo(finalUrl, forceLoad: true);
     }
 
@@ -1452,9 +1454,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
                     Db, title, @params,
                     opt.UserSharedParamsTable, opt.UserParamsTable, opt.Schema);
 
-                // Сборка URL: белый список — только gridId, плюс sharedId (SH6)
-                var sharedUrl = ClayShareUrlBuilder.BuildShareUrl(
-                    Nav.Uri, opt.GridIdQueryParam, sharedId);
+                var sharedUrl = BuildSharedUrl(sharedId);
 
                 // Копирование в буфер с проверкой результата
                 var copied = await JS.InvokeAsync<bool>(
@@ -1588,8 +1588,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         await _sharedListMenu.CloseAsync();
         await Task.Delay(100);
 
-        var opt = DynamicOpts.Value;
-        var sharedUrl = ClayShareUrlBuilder.BuildShareUrl(Nav.Uri, opt.GridIdQueryParam, sharedId);
+        var sharedUrl = BuildSharedUrl(sharedId);
         var copied = await JS.InvokeAsync<bool>(
             "clayGridShare.copyToClipboard", new object[] { sharedUrl });
 
@@ -1608,9 +1607,6 @@ public partial class ClayGrid<TEntity> where TEntity : class
     }
 
     /// <summary>Строит URL для кнопки «Перейти» — открывается в новом окне.</summary>
-    private string BuildSharedUrl(int sharedId)
-    {
-        var opt = DynamicOpts.Value;
-        return ClayShareUrlBuilder.BuildShareUrl(Nav.Uri, opt.GridIdQueryParam, sharedId);
-    }
+    private string BuildSharedUrl(int? sharedId)
+        => ClayShareUrlBuilder.BuildShareUrl(Nav.Uri, DynamicOpts.Value.GridIdQueryParam, sharedId, _opt.SharedHostContext);
 }

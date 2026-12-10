@@ -54,6 +54,23 @@ internal sealed class ClayEditorFocusClient(IJSRuntime js) : IAsyncDisposable
         catch (Exception error) when (IsInteropFailure(error)) { }
     }
 
+    internal static async Task<bool> TryCommitTextByIdAsync(IJSRuntime js, string inputId, string? serverText,
+        Func<string?, Task> accept, Func<bool> isAccepted)
+    {
+        await using var module = string.IsNullOrEmpty(inputId) ? null
+            : await js.InvokeAsync<IJSObjectReference>("import", ModulePath);
+        var text = module is null ? serverText : await module.InvokeAsync<string?>("readEditorText", inputId) ?? serverText;
+        if (string.IsNullOrWhiteSpace(text) && string.IsNullOrEmpty(serverText))
+            return false;
+
+        var request = module is not null && !string.IsNullOrWhiteSpace(text)
+            ? await module.InvokeAsync<long?>("captureSelectionById", inputId) : null;
+        await accept(text);
+        if (module is not null && request is { } id && isAccepted())
+            await module.InvokeVoidAsync("completeSelectionById", inputId, id);
+        return true;
+    }
+
     private Task<IJSObjectReference> ModuleAsync() =>
         _module ??= js.InvokeAsync<IJSObjectReference>("import", ModulePath).AsTask();
 

@@ -1,8 +1,9 @@
+@using Clayzor.Lib.Web.Controls.Components.Form
 @using MudBlazor
 @using Clayzor.Lib.Web.Controls.Components.Filter
 @inject IJSRuntime JS
 
-<MudDialog Class="clay-filter-dialog">
+<MudDialog Class="clay-filter-dialog clay-column-filter-dialog">
     <TitleContent>
         <MudText Typo="Typo.h6" Style="display:flex;align-items:center;gap:8px">
             <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" />
@@ -10,25 +11,28 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <div class="clay-column-filter-fields" @onkeydown="OnKeyDown">
+        <div class="clay-column-filter-fields">
+            <ClayEditorFocusScope Label="Условия фильтра" Ready="true" FocusOnReady="false" PreserveLayout="true" AdvanceOnEnter="true">
             <MudText Typo="Typo.body2">
                 Показать только те строки, значения которых:
             </MudText>
 
             @* ── Первое условие ──────────────────────────────────── *@
-            <MudSelect T="ColumnFilterOperator"
+            <ClayFocusSelect T="ColumnFilterOperator"
                        Label="Условие"
                        @bind-Value="_op1"
                        Variant="Variant.Outlined"
                        Margin="Margin.Dense"
+                       PopoverClass="clay-filter-operator-popover"
                        AnchorOrigin="Origin.BottomLeft">
                 @foreach (var op in _availableOperators)
                 {
                     <MudSelectItem Value="@op">@GetOperatorLabel(op)</MudSelectItem>
                 }
-            </MudSelect>
+            </ClayFocusSelect>
 
-            <ClayFilterValueEditor Type="@_descriptor"
+            <ClayFilterValueEditor Type="@_descriptor" ValidationChanged="@StateHasChanged"
+                                    @ref="_valueEditor1"
                                     Value="@_value1"
                                     ValueChanged="@(v => _value1 = v)"
                                     Options="@LookupOptions"
@@ -38,38 +42,35 @@
             @* ── Второе условие (опционально) ────────────────────── *@
             @if (_showSecond)
             {
-                <MudDivider />
-
-                <div class="d-flex align-items-center gap-1">
-                    <MudButton Variant="@(_logic == LogicalOperator.And ? Variant.Filled : Variant.Outlined)"
-                               Size="Size.Small"
-                               Color="Color.Primary"
-                               OnClick="() => SetLogic(LogicalOperator.And)">И</MudButton>
-                    <MudButton Variant="@(_logic == LogicalOperator.Or ? Variant.Filled : Variant.Outlined)"
-                               Size="Size.Small"
-                               Color="Color.Primary"
-                               OnClick="() => SetLogic(LogicalOperator.Or)">ИЛИ</MudButton>
-                    <MudSpacer />
-                    <MudSpacer />
-                    <MudIconButton Icon="@Icons.Material.Filled.Close"
-                                   Size="Size.Small"
-                                   OnClick="RemoveSecond"
-                                   Style="width:28px;height:28px" />
+                <div class="clay-column-filter-logic">
+                    <div class="clay-column-filter-logic__choices" role="group" aria-label="Связь условий">
+                        <MudButton Variant="Variant.Text" Size="Size.Small" DisableElevation="true"
+                                   Class="clay-column-filter-logic__choice" aria-pressed="@(_logic == LogicalOperator.And ? "true" : "false")"
+                                   OnClick="() => SetLogic(LogicalOperator.And)">И</MudButton>
+                        <MudButton Variant="Variant.Text" Size="Size.Small" DisableElevation="true"
+                                   Class="clay-column-filter-logic__choice" aria-pressed="@(_logic == LogicalOperator.Or ? "true" : "false")"
+                                   OnClick="() => SetLogic(LogicalOperator.Or)">ИЛИ</MudButton>
+                    </div>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
+                                   Class="clay-column-filter-logic__remove" aria-label="Удалить второе условие"
+                                   OnClick="RemoveSecond" />
                 </div>
 
-                <MudSelect T="ColumnFilterOperator"
+                <ClayFocusSelect T="ColumnFilterOperator"
                            Label="Условие"
                            @bind-Value="_op2"
                            Variant="Variant.Outlined"
                            Margin="Margin.Dense"
+                           PopoverClass="clay-filter-operator-popover"
                            AnchorOrigin="Origin.BottomLeft">
                     @foreach (var op in _availableOperators)
                     {
                         <MudSelectItem Value="@op">@GetOperatorLabel(op)</MudSelectItem>
                     }
-                </MudSelect>
+                </ClayFocusSelect>
 
-                <ClayFilterValueEditor Type="@_descriptor"
+                <ClayFilterValueEditor Type="@_descriptor" ValidationChanged="@StateHasChanged"
+                                        @ref="_valueEditor2"
                                         Value="@_value2"
                                         ValueChanged="@(v => _value2 = v)"
                                         Options="@LookupOptions"
@@ -86,6 +87,7 @@
                     добавить условие
                 </MudButton>
             }
+            </ClayEditorFocusScope>
         </div>
     </DialogContent>
     <DialogActions>
@@ -117,6 +119,9 @@
 
     /// <summary>Тип данных колонки — определяет доступные операторы и поле ввода.</summary>
     [Parameter] public ColumnType ColumnType { get; set; } = ColumnType.Text;
+
+    /// <summary>Метаданные колонки, включая специализированные типы динамического грида.</summary>
+    [Parameter] public ColumnTypes.ColumnTypeDescriptor? ColumnDescriptor { get; set; }
 
     /// <summary>Существующий фильтр для режима редактирования. null — новый фильтр.</summary>
     [Parameter] public ColumnFilter? ExistingFilter { get; set; }
@@ -161,20 +166,6 @@
             StateHasChanged();
         }
         return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// Обрабатывает нажатие Enter — применяет фильтр если значение валидно.
-    /// Задержка 50ms даёт MudTextField'у обновить связанное поле перед проверкой.
-    /// </summary>
-    private async Task OnKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            await Task.Delay(50);
-            if (HasValidValue)
-                Apply();
-        }
     }
 
     /// <summary>
@@ -227,24 +218,18 @@
 
     protected override void OnParametersSet()
     {
-        _descriptor = ColumnTypes.ColumnTypeRegistry.FromKind(ColumnType);
+        _descriptor = ColumnDescriptor ?? ColumnTypes.ColumnTypeRegistry.FromKind(ColumnType);
         _availableOperators = (IReadOnlyList<ColumnFilterOperator>)_descriptor.Operators;
 
         if (ExistingFilter is not null)
         {
-            _op1    = ExistingFilter.Operator;
-            _value1 = LookupOptions is not null
-                ? ExistingFilter.Value
-                : _descriptor.Parse(ExistingFilter.Value?.ToString());
+            (_op1, _value1) = RestoreClause(ExistingFilter.Operator, ExistingFilter.Value);
 
             if (ExistingFilter.HasSecondClause)
             {
                 _showSecond = true;
                 _logic      = ExistingFilter.LogicalOperator;
-                _op2        = ExistingFilter.SecondOperator;
-                _value2     = LookupOptions is not null
-                    ? ExistingFilter.SecondValue
-                    : _descriptor.Parse(ExistingFilter.SecondValue?.ToString());
+                (_op2, _value2) = RestoreClause(ExistingFilter.SecondOperator, ExistingFilter.SecondValue);
             }
             else
             {
@@ -261,12 +246,21 @@
         }
     }
 
+    private (ColumnFilterOperator Operator, object? Value) RestoreClause(ColumnFilterOperator op, object? value)
+        => _availableOperators.Contains(op)
+            ? (op, LookupOptions is not null || (_descriptor.Kind == ColumnType.Date && value is DateTime)
+                ? value : _descriptor.Parse(value?.ToString()))
+            : (_descriptor.DefaultOperator, null);
+
     private static bool ValueHasContent(object? value) =>
         value is string s ? !string.IsNullOrEmpty(s) : value is not null;
 
-    private bool Clause1HasValue => IsNoValueOperator(_op1) || ValueHasContent(_value1);
+    private ClayFilterValueEditor? _valueEditor1;
+    private ClayFilterValueEditor? _valueEditor2;
 
-    private bool Clause2HasValue => IsNoValueOperator(_op2) || ValueHasContent(_value2);
+    private bool Clause1HasValue => IsNoValueOperator(_op1) || (ValueHasContent(_value1) && _valueEditor1?.HasInvalidDate != true);
+
+    private bool Clause2HasValue => IsNoValueOperator(_op2) || (ValueHasContent(_value2) && _valueEditor2?.HasInvalidDate != true);
 
     private bool HasValidValue => _showSecond
         ? Clause1HasValue && Clause2HasValue

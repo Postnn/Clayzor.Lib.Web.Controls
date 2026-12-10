@@ -1,4 +1,7 @@
 using ClosedXML.Excel;
+using Clayzor.Lib.Web.Controls.Themes;
+using MudBlazor;
+using MudBlazor.Utilities;
 using Clayzor.Lib.Entities;
 using Clayzor.Lib.Web.Controls.Components.Grid;
 
@@ -13,10 +16,26 @@ public static class ClayGridExcelGenerator
     // ── Цветовая гамма и типографика Clayzor ────────────────────────────────────
     private const string ClayFontFamily = "Verdana";
 
-    private static readonly XLColor ClayNavy  = XLColor.FromHtml("#05164D");
-    private static readonly XLColor ClayGold  = XLColor.FromHtml("#FFAD00");
-    private static readonly XLColor StripeGray = XLColor.FromHtml("#F2F4F7");
-    private static readonly XLColor BorderGray = XLColor.FromHtml("#D0D0D0");
+    private sealed record ExcelColors(XLColor Header, XLColor HeaderText, XLColor Accent, XLColor Text,
+        XLColor Muted, XLColor Surface, XLColor Stripe, XLColor Border)
+    {
+        internal static ExcelColors FromTheme(ClayThemePreference preference)
+        {
+            if (ClayTheme.GetColors(preference) is { } colors)
+                return new(XLColor.FromHtml(colors.GridHeader), XLColor.FromHtml(colors.GridHeaderText),
+                    XLColor.FromHtml(colors.Accent), XLColor.FromHtml(colors.Text), XLColor.FromHtml(colors.Muted),
+                    XLColor.FromHtml(colors.Surface), XLColor.FromHtml(colors.Stripe), XLColor.FromHtml(colors.Border));
+
+            var theme = ClayTheme.Create(preference);
+            Palette palette = preference == ClayThemePreference.ClassicDark ? theme.PaletteDark : theme.PaletteLight;
+            return new(ToExcel(palette.Primary), ToExcel(palette.PrimaryContrastText), ToExcel(palette.Secondary),
+                ToExcel(palette.TextPrimary), ToExcel(palette.TextSecondary), ToExcel(palette.Surface),
+                ToExcel(palette.TableStriped), ToExcel(palette.TableLines));
+        }
+
+        private static XLColor ToExcel(MudColor color) =>
+            XLColor.FromColor(System.Drawing.Color.FromArgb(color.R, color.G, color.B));
+    }
 
     /// <summary>
     /// Генерирует .xlsx файл и возвращает его как массив байт.
@@ -29,6 +48,7 @@ public static class ClayGridExcelGenerator
     /// <param name="expandedGroups">FullKey развёрнутых групп. Группы, которых нет в наборе, будут свёрнуты в Excel Outline.</param>
     /// <param name="filterDescription">Текстовое описание активных фильтров (или null).</param>
     /// <param name="groupDescription">Текстовое описание колонок группировки (или null).</param>
+    /// <param name="theme">Активная тема грида.</param>
     public static byte[] ExportToExcel(
         string title,
         IReadOnlyList<ClayColumnMeta> columns,
@@ -36,10 +56,12 @@ public static class ClayGridExcelGenerator
         IClayGridCellReader cellReader,
         HashSet<string>? expandedGroups = null,
         string? filterDescription = null,
-        string? groupDescription = null)
+        string? groupDescription = null,
+        ClayThemePreference theme = ClayThemePreference.ClassicLight)
     {
         using var workbook = new XLWorkbook();
         var ws = workbook.Worksheets.Add("Данные");
+        var colors = ExcelColors.FromTheme(theme);
 
         // Кнопки +/- сверху группы (на строке заголовка)
         ws.Outline.SummaryVLocation = XLOutlineSummaryVLocation.Top;
@@ -48,26 +70,26 @@ public static class ClayGridExcelGenerator
         if (colCount == 0) return Array.Empty<byte>();
 
         // ── Строка 1: Заголовок ────────────────────────────────────────
-        WriteTitleRow(ws, 1, title, colCount);
+        WriteTitleRow(ws, 1, title, colCount, colors);
 
         int currentRow = 2;
 
         // ── Строка 2 (опционально): описание группировки ──────────────
         if (!string.IsNullOrWhiteSpace(groupDescription))
         {
-            WriteInfoRow(ws, currentRow, groupDescription, colCount);
+            WriteInfoRow(ws, currentRow, groupDescription, colCount, colors);
             currentRow++;
         }
 
         // ── Строка 3 (опционально): описание фильтра ──────────────────
         if (!string.IsNullOrWhiteSpace(filterDescription))
         {
-            WriteInfoRow(ws, currentRow, filterDescription, colCount);
+            WriteInfoRow(ws, currentRow, filterDescription, colCount, colors);
             currentRow++;
         }
 
         // ── Заголовки колонок ──────────────────────────────────────────
-        WriteHeaderRow(ws, currentRow, columns);
+        WriteHeaderRow(ws, currentRow, columns, colors);
         currentRow++;
 
         // ── Стек групп для вложенных Excel Outline ──────────────────
@@ -100,7 +122,7 @@ public static class ClayGridExcelGenerator
                     groupStack.Push(parent);
                 }
 
-                WriteGroupHeaderRow(ws, currentRow, gh, colCount);
+                WriteGroupHeaderRow(ws, currentRow, gh, colCount, colors);
                 groupStack.Push((currentRow, gh.Depth, 0, expandedGroups?.Contains(gh.FullKey) ?? true));
             }
             else if (row is IDetailRow detailRow)
@@ -113,7 +135,7 @@ public static class ClayGridExcelGenerator
                         top.DataStart = currentRow;
                     groupStack.Push(top);
                 }
-                WriteDetailRow(ws, currentRow, detailRow, columns, cellReader);
+                WriteDetailRow(ws, currentRow, detailRow, columns, cellReader, colors);
             }
             currentRow++;
         }
@@ -149,13 +171,14 @@ public static class ClayGridExcelGenerator
         Type entityType,
         HashSet<string>? expandedGroups = null,
         string? filterDescription = null,
-        string? groupDescription = null)
+        string? groupDescription = null,
+        ClayThemePreference theme = ClayThemePreference.ClassicLight)
         => ExportToExcel(title, columns, rows, new ClayReflectionCellReader(entityType),
-                        expandedGroups, filterDescription, groupDescription);
+                        expandedGroups, filterDescription, groupDescription, theme);
 
     // ── Строка заголовка ────────────────────────────────────────────────────
 
-    private static void WriteTitleRow(IXLWorksheet ws, int rowNum, string title, int colCount)
+    private static void WriteTitleRow(IXLWorksheet ws, int rowNum, string title, int colCount, ExcelColors colors)
     {
         var row = ws.Row(rowNum);
         row.Height = 32;
@@ -164,21 +187,21 @@ public static class ClayGridExcelGenerator
         range.Merge();
         range.Style.Font.Bold = true;
         range.Style.Font.FontSize = 14;
-        range.Style.Font.FontColor = XLColor.White;
+        range.Style.Font.FontColor = colors.HeaderText;
         range.Style.Font.FontName = ClayFontFamily;
-        range.Style.Fill.BackgroundColor = ClayNavy;
+        range.Style.Fill.BackgroundColor = colors.Header;
         range.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         range.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
         // Золотое подчёркивание
         range.Style.Border.BottomBorder = XLBorderStyleValues.Medium;
-        range.Style.Border.BottomBorderColor = ClayGold;
+        range.Style.Border.BottomBorderColor = colors.Accent;
 
         ws.Cell(rowNum, 1).Value = title;
     }
 
     // ── Строка с инфо-описанием (фильтр / группировка) ───────────────────────
 
-    private static void WriteInfoRow(IXLWorksheet ws, int rowNum, string description, int colCount)
+    private static void WriteInfoRow(IXLWorksheet ws, int rowNum, string description, int colCount, ExcelColors colors)
     {
         var row = ws.Row(rowNum);
         row.Height = 20;
@@ -187,7 +210,8 @@ public static class ClayGridExcelGenerator
         range.Merge();
         range.Style.Font.FontSize = 9;
         range.Style.Font.FontName = ClayFontFamily;
-        range.Style.Font.FontColor = XLColor.FromHtml("#555555");
+        range.Style.Font.FontColor = colors.Muted;
+        range.Style.Fill.BackgroundColor = colors.Surface;
         range.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         range.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
         range.Style.Alignment.Indent = 1;
@@ -197,7 +221,7 @@ public static class ClayGridExcelGenerator
 
     // ── Строка заголовков колонок ─────────────────────────────────────────────
 
-    private static void WriteHeaderRow(IXLWorksheet ws, int rowNum, IReadOnlyList<ClayColumnMeta> columns)
+    private static void WriteHeaderRow(IXLWorksheet ws, int rowNum, IReadOnlyList<ClayColumnMeta> columns, ExcelColors colors)
     {
         var row = ws.Row(rowNum);
         row.Height = 24;
@@ -207,20 +231,20 @@ public static class ClayGridExcelGenerator
             var cell = ws.Cell(rowNum, c + 1);
             cell.Value = columns[c].DisplayName;
             cell.Style.Font.Bold = true;
-            cell.Style.Font.FontColor = XLColor.White;
+            cell.Style.Font.FontColor = colors.HeaderText;
             cell.Style.Font.FontSize = 9;
             cell.Style.Font.FontName = ClayFontFamily;
-            cell.Style.Fill.BackgroundColor = ClayNavy;
+            cell.Style.Fill.BackgroundColor = colors.Header;
             cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
             cell.Style.Border.TopBorder = XLBorderStyleValues.Thin;
             cell.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
             cell.Style.Border.LeftBorder = XLBorderStyleValues.Thin;
             cell.Style.Border.RightBorder = XLBorderStyleValues.Thin;
-            cell.Style.Border.TopBorderColor = BorderGray;
-            cell.Style.Border.BottomBorderColor = BorderGray;
-            cell.Style.Border.LeftBorderColor = BorderGray;
-            cell.Style.Border.RightBorderColor = BorderGray;
+            cell.Style.Border.TopBorderColor = colors.Border;
+            cell.Style.Border.BottomBorderColor = colors.Border;
+            cell.Style.Border.LeftBorderColor = colors.Border;
+            cell.Style.Border.RightBorderColor = colors.Border;
             // Wrap text for long headers
             cell.Style.Alignment.WrapText = true;
         }
@@ -228,7 +252,7 @@ public static class ClayGridExcelGenerator
 
     // ── Строка заголовка группы ──────────────────────────────────────────────
 
-    private static void WriteGroupHeaderRow(IXLWorksheet ws, int rowNum, GroupHeaderRow header, int colCount)
+    private static void WriteGroupHeaderRow(IXLWorksheet ws, int rowNum, GroupHeaderRow header, int colCount, ExcelColors colors)
     {
         var row = ws.Row(rowNum);
         row.Height = 22;
@@ -250,7 +274,7 @@ public static class ClayGridExcelGenerator
         cell.Style.Font.Bold = true;
         cell.Style.Font.FontSize = 10;
         cell.Style.Font.FontName = ClayFontFamily;
-        cell.Style.Font.FontColor = ClayNavy;
+        cell.Style.Font.FontColor = colors.Text;
         cell.Style.Alignment.Indent = header.Depth;
         cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
@@ -258,15 +282,15 @@ public static class ClayGridExcelGenerator
         for (int c = 0; c < colCount; c++)
         {
             var ccell = ws.Cell(rowNum, c + 1);
-            ccell.Style.Fill.BackgroundColor = StripeGray;
+            ccell.Style.Fill.BackgroundColor = colors.Stripe;
             ccell.Style.Border.TopBorder = XLBorderStyleValues.Thin;
             ccell.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
             ccell.Style.Border.LeftBorder = XLBorderStyleValues.Thin;
             ccell.Style.Border.RightBorder = XLBorderStyleValues.Thin;
-            ccell.Style.Border.TopBorderColor = BorderGray;
-            ccell.Style.Border.BottomBorderColor = BorderGray;
-            ccell.Style.Border.LeftBorderColor = BorderGray;
-            ccell.Style.Border.RightBorderColor = BorderGray;
+            ccell.Style.Border.TopBorderColor = colors.Border;
+            ccell.Style.Border.BottomBorderColor = colors.Border;
+            ccell.Style.Border.LeftBorderColor = colors.Border;
+            ccell.Style.Border.RightBorderColor = colors.Border;
         }
 
         // Объединить оставшиеся колонки для чистого вида
@@ -282,7 +306,7 @@ public static class ClayGridExcelGenerator
     private static void WriteDetailRow(
         IXLWorksheet ws, int rowNum, IDetailRow detailRow,
         IReadOnlyList<ClayColumnMeta> columns,
-        IClayGridCellReader cellReader)
+        IClayGridCellReader cellReader, ExcelColors colors)
     {
         if (detailRow.Item is null) return;
 
@@ -305,13 +329,13 @@ public static class ClayGridExcelGenerator
             cell.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
             cell.Style.Border.LeftBorder = XLBorderStyleValues.Thin;
             cell.Style.Border.RightBorder = XLBorderStyleValues.Thin;
-            cell.Style.Border.TopBorderColor = BorderGray;
-            cell.Style.Border.BottomBorderColor = BorderGray;
-            cell.Style.Border.LeftBorderColor = BorderGray;
-            cell.Style.Border.RightBorderColor = BorderGray;
+            cell.Style.Border.TopBorderColor = colors.Border;
+            cell.Style.Border.BottomBorderColor = colors.Border;
+            cell.Style.Border.LeftBorderColor = colors.Border;
+            cell.Style.Border.RightBorderColor = colors.Border;
 
-            if (isEven)
-                cell.Style.Fill.BackgroundColor = StripeGray;
+            cell.Style.Font.FontColor = colors.Text;
+            cell.Style.Fill.BackgroundColor = isEven ? colors.Stripe : colors.Surface;
         }
     }
 

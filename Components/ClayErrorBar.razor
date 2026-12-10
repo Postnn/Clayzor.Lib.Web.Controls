@@ -3,13 +3,13 @@
 
 @inject ClayErrorService ErrorService
 
-@if (ErrorService.HasError && (!ErrorService.IsCurrentErrorConnectivity || ErrorService.HasOperationContext))
+@if (ErrorService.HasError && !ErrorService.PresentedInline && (!ErrorService.IsCurrentErrorConnectivity || ErrorService.HasOperationContext))
 {
     <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="clay-error-bar mb-4">
         <div class="clay-error-bar__header">
             <span class="clay-error-bar__message">@ErrorService.ErrorMessage</span>
             <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
-                           Class="clay-error-bar__close" OnClick="() => Close()" />
+                           Class="clay-error-bar__close" aria-label="Закрыть сообщение об ошибке" OnClick="() => Close()" />
         </div>
 
         <button type="button" class="clay-error-details" aria-expanded="@(ErrorService.ShowDebug ? "true" : "false")" @onclick="() => ToggleDetails()">
@@ -21,7 +21,10 @@
             <div class="clay-error-details-wrapper">
                 @if (!string.IsNullOrEmpty(ErrorService.ConnectionString))
                 {
-                    <div class="mb-1"><strong>Строка подключения:</strong><br>@ErrorService.ConnectionString</div>
+                    <details class="mb-1">
+                        <summary class="clay-error-sql-summary">Строка подключения</summary>
+                        <pre class="clay-error-sql">@ErrorService.ConnectionString</pre>
+                    </details>
                 }
                 @if (ErrorService.CommandTexts.Count > 0)
                 {
@@ -37,29 +40,33 @@
                 }
                 @if (ErrorService.Parameters.Count > 0)
                 {
-                    <div class="mt-2 mb-1"><strong>Параметры:</strong></div>
-                    <table class="clay-error-param-table">
-                        <thead>
-                            <tr>
-                                <th>Параметр</th>
-                                <th>Значение</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var p in ErrorService.Parameters)
-                            {
+                    <details class="mt-2 mb-1">
+                        <summary class="clay-error-sql-summary">Параметры</summary>
+                        <table class="clay-error-param-table">
+                            <thead>
                                 <tr>
-                                    <td>@p.Name</td>
-                                    <td class="clay-error-param-value"><code>@(p.Value?.ToString() ?? "NULL")</code></td>
+                                    <th>Параметр</th>
+                                    <th>Значение</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in ErrorService.Parameters)
+                                {
+                                    <tr>
+                                        <td>@p.Name</td>
+                                        <td class="clay-error-param-value"><code>@(p.Value?.ToString() ?? "NULL")</code></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </details>
                 }
                 @if (ErrorService.ExceptionDetails is { } exception)
                 {
-                    <div class="mt-2 mb-1"><strong>Исключение:</strong></div>
-                    <pre class="clay-error-sql">@exception</pre>
+                    <details class="mt-2 mb-1">
+                        <summary class="clay-error-sql-summary">Исключение и стек</summary>
+                        <pre class="clay-error-sql">@exception</pre>
+                    </details>
                 }
             </div>
         }
@@ -69,8 +76,10 @@
 @code {
     protected override void OnInitialized()
     {
-        ErrorService.OnChanged += StateHasChanged;
+        ErrorService.OnChanged += OnErrorChanged;
     }
+
+    private void OnErrorChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void ToggleDetails()
     {
@@ -85,6 +94,6 @@
 
     public void Dispose()
     {
-        ErrorService.OnChanged -= StateHasChanged;
+        ErrorService.OnChanged -= OnErrorChanged;
     }
 }

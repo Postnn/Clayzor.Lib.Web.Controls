@@ -1084,13 +1084,14 @@
             try { await detach; }
             finally { if (owner) owner.detaching = undefined; }
         },
-        async readEditorScope(id, scope) {
+        async readEditorScope(id, scope, afterRevision) {
             const reg = get(id);
             validateScope(scope);
             await waitForIdle(reg);
             return {
                 revision: reg.revision,
-                hasRaw: Object.values(reg.raw).some(field => (field.scope || 'main') === scope),
+                hasRaw: Object.values(reg.raw).some(field => (field.scope || 'main') === scope &&
+                    (afterRevision === undefined || field.revision > afterRevision)),
                 };
         },
         async readEditorCloseState(id) {

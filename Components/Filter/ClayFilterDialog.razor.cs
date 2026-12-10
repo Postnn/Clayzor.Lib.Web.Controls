@@ -44,6 +44,8 @@ public partial class ClayFilterDialog : ComponentBase
 
     /// <summary>Текстовое описание текущего черновика фильтра.</summary>
     private string _draftDescription = "";
+    private MudForm? _fields;
+    private bool _fieldsValid = true;
 
     /// <summary>Резолвит отображаемое имя колонки по её SQL-имени.</summary>
     private Func<string, string> DisplayNameOf => sql =>
@@ -81,8 +83,15 @@ public partial class ClayFilterDialog : ComponentBase
     /// Применяет фильтр: отбрасывает незавершённые листья (без колонки), чистит
     /// опустевшие группы, закрывает диалог и возвращает черновик как результат.
     /// </summary>
-    private void Apply()
+    private async Task Apply()
     {
+        if (_fields is not null)
+        {
+            await _fields.ValidateAsync();
+            if (!_fields.IsValid)
+                return;
+        }
+
         StripIncompleteLeaves(_draft);
         MudDialog?.Close(DialogResult.Ok(_draft));
     }

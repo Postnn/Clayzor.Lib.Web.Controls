@@ -1,3 +1,4 @@
+@using Clayzor.Lib.Web.Controls.Components.Form
 @using Clayzor.Lib.Web.Controls.Components.Grid
 @using Clayzor.Lib.Web.Controls.Components.Grid.ColumnTypes
 
@@ -7,46 +8,50 @@
 <div class="clay-filter-expression">
 
     @* ── Выбор колонки ────────────────────────────────────────── *@
-    <MudSelect T="string"
-               Label="@ClayFilterStrings.FieldLabel"
-               Placeholder="@ClayFilterStrings.FieldPlaceholder"
-               Value="@Node.Column"
-               ValueChanged="@OnColumnChanged"
-               Variant="Variant.Outlined"
-               Margin="Margin.Dense"
-               Dense="true"
-               AnchorOrigin="Origin.BottomLeft"
-               Style="flex:0 0 200px;min-width:180px">
-        @foreach (var col in Columns)
-        {
-            <MudSelectItem Value="@col.SqlName"
-                           Style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">@col.DisplayName</MudSelectItem>
-        }
-    </MudSelect>
+    <div class="clay-filter-expression__field clay-filter-expression__column">
+        <ClayFocusSelect T="string"
+                   Label="@ClayFilterStrings.FieldLabel"
+                   Placeholder="@ClayFilterStrings.FieldPlaceholder"
+                   Value="@Node.Column"
+                   ValueChanged="@OnColumnChanged"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense"
+                   Dense="true"
+                   AnchorOrigin="Origin.BottomLeft"
+                   PopoverClass="clay-filter-value-popover">
+            @foreach (var col in Columns)
+            {
+                <MudSelectItem Value="@col.SqlName"
+                               Style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">@col.DisplayName</MudSelectItem>
+            }
+        </ClayFocusSelect>
+    </div>
 
     @* ── Выбор оператора ──────────────────────────────────────── *@
-    <MudSelect T="ColumnFilterOperator"
-               Label="@ClayFilterStrings.ConditionLabel"
-               Value="@Node.Operator"
-               ValueChanged="@OnOperatorChanged"
-               Variant="Variant.Outlined"
-               Margin="Margin.Dense"
-               Dense="true"
-               AnchorOrigin="Origin.BottomLeft"
-               RelativeWidth="DropdownWidth.Adaptive"
-               Style="flex:0 0 140px;min-width:130px"
-               Disabled="@(_descriptor is null)">
-        @foreach (var op in _availableOperators)
-        {
-            <MudSelectItem Value="@op"
-                           Style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">@ClayFilterOperatorLabels.Get(op)</MudSelectItem>
-        }
-    </MudSelect>
+    <div class="clay-filter-expression__field clay-filter-expression__operator">
+        <ClayFocusSelect T="ColumnFilterOperator"
+                   Label="@ClayFilterStrings.ConditionLabel"
+                   Value="@Node.Operator"
+                   ValueChanged="@OnOperatorChanged"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense"
+                   Dense="true"
+                   AnchorOrigin="Origin.BottomLeft"
+                   PopoverClass="clay-filter-operator-popover"
+                   RelativeWidth="DropdownWidth.Adaptive"
+                   Disabled="@(_descriptor is null)">
+            @foreach (var op in _availableOperators)
+            {
+                <MudSelectItem Value="@op"
+                               Style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">@ClayFilterOperatorLabels.Get(op)</MudSelectItem>
+            }
+        </ClayFocusSelect>
+    </div>
 
     @* ── Редактор значения ────────────────────────────────────────── *@
     @if (_descriptor is not null)
     {
-        <div style="flex:1 1 auto;min-width:130px">
+        <div class="clay-filter-expression__field clay-filter-expression__value">
             <ClayFilterValueEditor @key="_valueKey"
                                     Type="@_descriptor"
                                     Value="@Node.Value"
@@ -58,7 +63,7 @@
     }
     else
     {
-        <div style="flex:1 1 auto;min-width:130px">
+        <div class="clay-filter-expression__field clay-filter-expression__value">
             <MudTextField T="string" Placeholder="Значение" Disabled="true"
                           Variant="Variant.Outlined" Margin="Margin.Dense" />
         </div>
@@ -68,6 +73,6 @@
     <MudIconButton Icon="@Icons.Material.Filled.Close"
                    Size="Size.Small"
                    OnClick="@OnRemove"
-                   Style="flex:0 0 auto"
+                   Class="clay-filter-expression__remove"
                    title="@ClayFilterStrings.DeleteCondition" />
 </div>

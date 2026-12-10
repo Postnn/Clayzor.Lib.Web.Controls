@@ -6,7 +6,7 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudText>@Message</MudText>
+        <MudText Class="clay-confirm-message">@Message</MudText>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">@CancelText</MudButton>
@@ -34,7 +34,16 @@
     [Parameter]
     public string CancelText { get; set; } = "Отмена";
 
-    private void Cancel() => MudDialog?.Cancel();
+    /// <summary>Возвращает false по явной кнопке отказа, оставляя закрытие окна отменой.</summary>
+    [Parameter] public bool DistinguishRejection { get; set; }
+
+    private void Cancel()
+    {
+        if (DistinguishRejection)
+            MudDialog?.Close(DialogResult.Ok(false));
+        else
+            MudDialog?.Cancel();
+    }
 
     private void Confirm() => MudDialog?.Close(DialogResult.Ok(true));
 }

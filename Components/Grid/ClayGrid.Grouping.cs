@@ -90,6 +90,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
         if (_groupColumns.Contains(column))
             return;
         _groupColumns.Add(column);
+        if (!_trayExpanded)
+            await ToggleTray();
         if (_opt.Dynamic) ResetDynamicExpandedGroups();
         _pageNumber = 1;
         await NotifyQueryChanged();

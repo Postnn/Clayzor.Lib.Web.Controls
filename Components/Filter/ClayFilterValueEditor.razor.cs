@@ -1,4 +1,5 @@
 using Clayzor.Lib.Web.Controls.Components.Grid;
+using Clayzor.Lib.Web.Controls.Components.Form;
 using Clayzor.Lib.Web.Controls.Components.Grid.ColumnTypes;
 using Microsoft.AspNetCore.Components;
 
@@ -50,6 +51,15 @@ public partial class ClayFilterValueEditor : ComponentBase
     /// Хранит распарсенное значение нужного CLR-типа.
     /// </summary>
     private object? _typedValue;
+    private readonly string _dateInputId = $"clay-filter-date-{Guid.NewGuid():N}";
+    private ClayConfirmedDateInput? _dateEditor;
+
+    /// <summary>Уведомляет родителя об изменении валидности текста даты.</summary>
+    [Parameter] public EventCallback ValidationChanged { get; set; }
+
+    internal bool HasInvalidDate => _takesValue && Type.Kind == ColumnType.Date && Options is null && _dateEditor?.HasErrors == true;
+
+    private Task OnDateErrorChanged(bool _) => ValidationChanged.InvokeAsync();
 
     // ── Жизненный цикл ────────────────────────────────────────────────────────
 
@@ -61,7 +71,9 @@ public partial class ClayFilterValueEditor : ComponentBase
         if (_takesValue)
         {
             // Синхронизируем _typedValue из внешнего Value через дескриптор
-            _typedValue = Options is not null
+            // A selected calendar date is already typed. Formatting it in the current culture and
+            // parsing it as invariant can swap month and day and retrigger DateChanged indefinitely.
+            _typedValue = Options is not null || (Type.Kind == ColumnType.Date && Value is DateTime)
                 ? Value
                 : Type.Parse(Value?.ToString());
         }

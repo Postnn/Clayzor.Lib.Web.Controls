@@ -2,7 +2,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div @ref="_root" data-clay-edit-scope tabindex="-1" role="group" aria-label="@Label" inert="@Inert">
+<div @ref="_root" class="@(PreserveLayout ? "clay-editor-scope-contents" : null)" data-clay-edit-scope tabindex="-1" role="group" aria-label="@Label" inert="@Inert">
     @ChildContent
 </div>
 
@@ -10,7 +10,7 @@
     private const string ModulePath = "./_content/Clayzor/js/clayEditorFocus.js";
     private ElementReference _root;
     private Task<IJSObjectReference>? _module;
-    private (bool Ready, bool AdvanceOnEnter)? _appliedState;
+    private (bool Ready, bool AdvanceOnEnter, bool FocusOnReady)? _appliedState;
     private bool _disposed;
 
     /// <summary>Содержимое области ввода, включая её поля в логическом порядке.</summary>
@@ -28,6 +28,12 @@
     /// <summary>Разрешает переход по Enter в простых полях с обычной фиксацией ввода.</summary>
     [Parameter] public bool AdvanceOnEnter { get; set; }
 
+    /// <summary>Отключает начальный перенос фокуса для областей со своим штатным AutoFocus.</summary>
+    [Parameter] public bool FocusOnReady { get; set; } = true;
+
+    /// <summary>Сохраняет существующую раскладку: область ввода не создаёт визуального бокса.</summary>
+    [Parameter] public bool PreserveLayout { get; set; }
+
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -35,12 +41,15 @@
         {
             _module ??= JS.InvokeAsync<IJSObjectReference>("import", ModulePath).AsTask();
             var module = await _module;
-            var state = (Ready: Ready && !Inert, AdvanceOnEnter);
-            if (_disposed || _appliedState == state)
+            var state = (Ready: Ready && !Inert, AdvanceOnEnter, FocusOnReady);
+            if (module is null || _disposed || _appliedState == state)
                 return;
 
             _appliedState = state;
-            await module.InvokeVoidAsync("update", _root, state.Ready, state.AdvanceOnEnter);
+            if (state.FocusOnReady)
+                await module.InvokeVoidAsync("update", _root, state.Ready, state.AdvanceOnEnter);
+            else
+                await module.InvokeVoidAsync("update", _root, state.Ready, state.AdvanceOnEnter, false);
         }
         catch (JSDisconnectedException)
         {
@@ -78,6 +87,7 @@
         try
         {
             var module = await _module;
+            if (module is null) return;
             try
             {
                 await module.InvokeVoidAsync("detach", _root);

@@ -61,7 +61,18 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
     /// <summary>
     /// Доступное описание ошибки валидации.
     /// </summary>
-    protected string? ValidationMessage => HasErrors ? GetErrorText() : null;
+    protected string? ValidationMessage
+    {
+        get
+        {
+            if (!HasErrors)
+                return null;
+
+            var message = GetErrorText();
+            return ResolvedOptions.SuppressRequiredMessage && Required && !HasValue(Value) &&
+                string.Equals(message, RequiredError, StringComparison.Ordinal) ? null : message;
+        }
+    }
 
     /// <summary>
     /// Выбранный идентификатор и источник истины компонента. Только <see langword="null"/>
@@ -253,7 +264,7 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
             throw new ArgumentOutOfRangeException(nameof(Options), "MinSearchLength не может быть отрицательным.");
 
         Required = _options.Required;
-        RequiredError = _options.RequiredError;
+        RequiredError = Clayzor.Lib.Web.Controls.Components.Form.ClayRequiredFeedback.Resolve(_options.RequiredError);
         base.OnParametersSet();
     }
 
@@ -395,8 +406,7 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
                 !EqualityComparer<TValue?>.Default.Equals(Value, requestedValue) ||
                 !ReferenceEquals(source, DataSource))
                 return;
-            _readError = new ClaySelectReadError(ClaySelectReadOperation.Resolve, ex, null);
-            await ReadError.InvokeAsync(_readError);
+            await PublishReadErrorAsync(new ClaySelectReadError(ClaySelectReadOperation.Resolve, ex, null));
             return;
         }
 

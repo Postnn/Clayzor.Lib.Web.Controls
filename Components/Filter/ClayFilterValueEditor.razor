@@ -1,5 +1,6 @@
 @using Clayzor.Lib.Web.Controls.Components.Grid
 @using Clayzor.Lib.Web.Controls.Components.Grid.ColumnTypes
+@using Clayzor.Lib.Web.Controls.Components.Form
 
 @* Редактор значения фильтра — единый компонент для ClayColumnFilterDialog и будущего
    диалога составного фильтра (задача 09). Скрывается при операторах без значения. *@
@@ -8,14 +9,14 @@
 {
     @if (Options is not null)
     {
-        <MudSelect T="object" Placeholder="Значение" Value="@Value" ValueChanged="@OnLookupChanged"
+        <ClayFocusSelect T="object" Class="clay-filter-value--lookup" Placeholder="Значение" Value="@Value" ValueChanged="@OnLookupChanged"
                    Variant="Variant.Outlined" Margin="Margin.Dense"
-                   AnchorOrigin="Origin.BottomLeft" Clearable="true" AutoFocus="@AutoFocus">
+                   AnchorOrigin="Origin.BottomLeft" PopoverClass="clay-filter-value-popover" Dense="true" Clearable="true" AutoFocus="@AutoFocus">
             @foreach (var opt in Options)
             {
                 <MudSelectItem Value="@opt.Value">@opt.Label</MudSelectItem>
             }
-        </MudSelect>
+        </ClayFocusSelect>
     }
     else
     {
@@ -30,7 +31,7 @@
                 break;
 
             case ColumnType.Number:
-                <MudNumericField T="int?" Placeholder="Значение"
+                <MudNumericField T="int?" Class="clay-filter-value--number" Placeholder="Значение"
                                  Value="@(_typedValue as int?)"
                                  ValueChanged="@((int? v) => OnTypedChanged(v))"
                                  Variant="Variant.Outlined" Margin="Margin.Dense"
@@ -38,7 +39,7 @@
                 break;
 
             case ColumnType.Decimal:
-                <MudNumericField T="decimal?" Placeholder="Значение"
+                <MudNumericField T="decimal?" Class="clay-filter-value--decimal" Placeholder="Значение"
                                  Value="@(_typedValue as decimal?)"
                                  ValueChanged="@((decimal? v) => OnTypedChanged(v))"
                                  Variant="Variant.Outlined" Margin="Margin.Dense"
@@ -46,22 +47,24 @@
                 break;
 
             case ColumnType.Date:
-                <MudDatePicker Placeholder="Значение"
+                <ClayConfirmedDateInput @ref="_dateEditor" InputId="@_dateInputId" Editable="true" OwnPopupFocus="true" Class="clay-filter-value--date" Placeholder="Значение"
+                               ErrorChanged="@OnDateErrorChanged"
                                Date="@(_typedValue as DateTime?)"
                                DateChanged="@((DateTime? v) => OnTypedChanged(v))"
                                Variant="Variant.Outlined" Margin="Margin.Dense"
-                               Clearable="true" DateFormat="dd.MM.yyyy" AutoFocus="@AutoFocus" />
+                               Clearable="true" DateFormat="dd.MM.yyyy" AutoClose="true"
+                               ShowAdjacentMonthDays="true" AutoFocus="@AutoFocus" />
                 break;
 
             case ColumnType.Boolean:
-                <MudSelect T="bool?" Placeholder="Значение"
+                <ClayFocusSelect T="bool?" Class="clay-filter-value--boolean" Placeholder="Значение"
                            Value="@(_typedValue as bool?)"
                            ValueChanged="@((bool? v) => OnTypedChanged(v))"
                            Variant="Variant.Outlined" Margin="Margin.Dense"
-                           AnchorOrigin="Origin.BottomLeft" Clearable="true" AutoFocus="@AutoFocus">
+                           AnchorOrigin="Origin.BottomLeft" PopoverClass="clay-filter-value-popover" Dense="true" Clearable="true" AutoFocus="@AutoFocus">
                     <MudSelectItem Value="@((bool?)true)">Да</MudSelectItem>
                     <MudSelectItem Value="@((bool?)false)">Нет</MudSelectItem>
-                </MudSelect>
+                </ClayFocusSelect>
                 break;
         }
     }

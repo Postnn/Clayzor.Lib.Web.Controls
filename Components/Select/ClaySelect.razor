@@ -1,3 +1,4 @@
+@using Clayzor.Lib.Web.Controls.Components
 @typeparam TItem where TItem : class
 @typeparam TValue
 @inherits MudFormComponent<TValue, TValue>
@@ -55,10 +56,6 @@
                 @if (IsLoading)
                 {
                     <div class="clay-select-status">@ResolvedOptions.LoadingText</div>
-                }
-                else if (HasReadError)
-                {
-                    <div class="clay-select-status">@ResolvedOptions.ReadErrorText</div>
                 }
                 else
                 {
@@ -126,10 +123,18 @@
     {
         <div class="clay-select-validation clay-select-read-error" role="alert">
             <span>@ResolvedOptions.ReadErrorText</span>
-            <button type="button"
-                    class="clay-select-retry"
-                    disabled="@(!IsMutable)"
-                    @onclick="RetryReadAsync">@ResolvedOptions.RetryText</button>
+            @if (IsExternalReadError)
+            {
+                <span>Повторите выбор во внешнем справочнике.</span>
+            }
+            else
+            {
+                <button type="button"
+                        class="clay-select-retry"
+                        disabled="@(!CanRetryRead)"
+                        @onclick="RetryReadAsync">@ResolvedOptions.RetryText</button>
+            }
+            <ClayInlineErrorDetails Text="@_readErrorDetails" />
         </div>
     }
 

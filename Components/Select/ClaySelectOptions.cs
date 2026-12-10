@@ -31,7 +31,7 @@ public sealed class ClaySelectOptions
     public bool AutoSelectExactMatch { get; set; } = true;
 
     /// <summary>После подтверждённого выбора переводит фокус в следующую доступную позицию активной области редактора.</summary>
-    public bool AdvanceFocusOnSelection { get; set; }
+    public bool AdvanceFocusOnSelection { get; set; } = true;
 
     /// <summary>
     /// Разрешить очистку выбранного значения. Очистка недоступна в Disabled и ReadOnly состояниях.
@@ -60,7 +60,10 @@ public sealed class ClaySelectOptions
     /// <summary>
     /// Текст ошибки обязательного поля.
     /// </summary>
-    public string RequiredError { get; set; } = "Выберите значение";
+    public string RequiredError { get; set; } = string.Empty;
+
+    /// <summary>Не показывать стандартное сообщение обязательности, если форма выводит свою подсказку. Проверка остаётся активной.</summary>
+    public bool SuppressRequiredMessage { get; set; }
 
     /// <summary>
     /// Отключает взаимодействие с компонентом и все способы изменения значения.
@@ -89,7 +92,7 @@ public sealed class ClaySelectOptions
     /// <summary>
     /// Текст состояния без результатов.
     /// </summary>
-    public string NoResultsText { get; set; } = "Ничего не найдено";
+    public string NoResultsText { get; set; } = "Ничего не найдено.";
 
     /// <summary>
     /// Текст предложения уточнить запрос.

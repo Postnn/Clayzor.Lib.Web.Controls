@@ -1,4 +1,6 @@
+using Clayzor.Lib.Entities.DynamicGrid;
 using Clayzor.Lib.Web.Controls.Components.Filter;
+using Clayzor.Lib.Web.Controls.Components.Grid.ColumnTypes;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using MudBlazor.Extensions;
@@ -63,6 +65,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         if (string.IsNullOrEmpty(draggedSqlName))
             return;
+        if (!ValidateDynamicColumn(draggedSqlName)) return;
         if (!_columnBySqlName.TryGetValue(draggedSqlName, out var cm) || !cm.Filterable)
             return;
 
@@ -109,6 +112,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// </summary>
     private async Task OpenFilterDialog(string sqlName, string displayName, ColumnFilterOperator? initialOperator = null)
     {
+        if (!ValidateDynamicColumn(sqlName)) return;
+        var definition = _dynamicDef;
         // Взаимоисключение: нельзя задать условие при активном фильтре по значению
         if (_filterRoot.Nodes.OfType<ValueFilter>()
                 .Any(vf => string.Equals(vf.Column, sqlName, StringComparison.OrdinalIgnoreCase) && vf.HasValue))
@@ -118,7 +123,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
             return;
         }
 
-        var colType  = _opt.FilterColumnTypes.TryGetValue(sqlName, out var t) ? t : ColumnType.Text;
+        var descriptor = GetColumnMeta(sqlName)?.Type
+            ?? ColumnTypeRegistry.FromKind(_opt.FilterColumnTypes.GetValueOrDefault(sqlName, ColumnType.Text));
         // Ищем существующий лист ColumnDialog для этой колонки
         var existing = _filterRoot.Nodes
             .OfType<ColumnFilter>()
@@ -128,7 +134,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         {
             { x => x.ColumnDisplayName, displayName },
             { x => x.ColumnSqlName,     sqlName },
-            { x => x.ColumnType,        colType },
+            { x => x.ColumnDescriptor,  descriptor },
             { x => x.ExistingFilter,    existing },
             { x => x.InitialOperator,   initialOperator },
             { x => x.LookupOptions,     _opt.FilterLookupOptions?.GetValueOrDefault(sqlName) },
@@ -143,7 +149,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
             $"Фильтр: {displayName}", parameters, options);
         var result = await dialog.Result;
 
-        if (result is not null && !result.Canceled && result.Data is ColumnFilter colFilter)
+        if (result is not null && !result.Canceled && result.Data is ColumnFilter colFilter
+            && IsCurrentDynamicColumn(definition, sqlName))
         {
             colFilter.Source = ClayFilterSource.ColumnDialog;
             // Взаимоисключение: удалить ValueFilter этой колонки
@@ -178,6 +185,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <summary>Удаляет листовой фильтр колонки из дерева.</summary>
     private async Task RemoveFilter(string sqlName)
     {
+        if (!ValidateDynamicColumn(sqlName)) return;
         var leaf = _filterRoot.Nodes
             .OfType<ColumnFilter>()
             .FirstOrDefault(f => f.Column == sqlName && f.Source == ClayFilterSource.ColumnDialog);
@@ -247,6 +255,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// </summary>
     private async Task OpenCompositeFilterDialog(ClayFilterGroupNode? seedRoot)
     {
+        var definition = _dynamicDef;
         // Фильтруемые колонки — все зарегистрированные Filterable (включая сгруппированные,
         // чтобы диалог мог разрешить display-name для колонок, которые и сгруппированы, и фильтруются)
         var filterableCols = _columnBySqlName.Values
@@ -272,7 +281,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             "Настраиваемый фильтр", parameters, options);
         var result = await dialog.Result;
 
-        if (result is not null && !result.Canceled && result.Data is ClayFilterGroupNode newRoot)
+        if (result is not null && !result.Canceled && result.Data is ClayFilterGroupNode newRoot && ReferenceEquals(definition, _dynamicDef))
         {
             _filterRoot = newRoot;
             _pageNumber = 1;
@@ -299,9 +308,9 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <inheritdoc cref="IClayGrid.OpenValueFilterDialog"/>
     async Task IClayGrid.OpenValueFilterDialog(string sqlName)
     {
+        if (!ValidateDynamicColumn(sqlName)) return;
+        var definition = _dynamicDef;
         if (!((IClayGrid)this).IsValueFilterAvailable(sqlName) || !_columnBySqlName.TryGetValue(sqlName, out var meta)) return;
-
-        var colType = _opt.FilterColumnTypes.TryGetValue(sqlName, out var t) ? t : ColumnType.Text;
 
         var existingValue = _filterRoot.Nodes
             .OfType<ValueFilter>()
@@ -323,7 +332,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         {
             { x => x.ColumnSqlName,            sqlName },
             { x => x.ColumnDisplayName,        meta.DisplayName },
-            { x => x.ColumnType,               colType },
+            { x => x.ColumnDescriptor,         meta.Type },
             { x => x.BoolTrueLabel,            meta.BoolTrueLabel },
             { x => x.BoolFalseLabel,           meta.BoolFalseLabel },
             { x => x.ExistingValueFilter,      existingValue },
@@ -340,7 +349,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
             $"Фильтр: {meta.DisplayName}", parameters, options);
         var result = await dialog.Result;
 
-        if (result is null || result.Canceled || result.Data is null) return;
+        if (result is null || result.Canceled || result.Data is null
+            || !IsCurrentDynamicColumn(definition, sqlName)) return;
 
         switch (result.Data)
         {
@@ -364,6 +374,13 @@ public partial class ClayGrid<TEntity> where TEntity : class
                 }
                 break;
         }
+    }
+
+    private bool IsCurrentDynamicColumn(ClayGridDefinition? definition, string sqlName)
+    {
+        if (ReferenceEquals(definition, _dynamicDef)) return ValidateDynamicColumn(sqlName);
+        Snackbar.Add("Не удалось найти колонку по идентификатору.", Severity.Error);
+        return false;
     }
 
     /// <summary>
@@ -414,18 +431,12 @@ public partial class ClayGrid<TEntity> where TEntity : class
         string sqlName, ClayDataQuery query, int limit)
     {
         var selectSql     = _opt.SelectSql ?? string.Empty;
-        var searchColumns = _opt.SearchColumns ?? [];
         var meta          = _columnBySqlName[sqlName];
         var isText        = meta.Type.Kind == ColumnType.Text;
 
-        var searchWhere = query.BuildWhereClause(searchColumns);
-        var dp          = new Dapper.DynamicParameters();
-        dp.Add("search", $"%{query.SearchText}%");
-
-        var clonedRoot     = CloneFilterTreeWithoutColumn(query.CompositeFilter, sqlName);
-        var compositeWhere = BuildDynamicFilter(clonedRoot, dp);
-        var where          = ClayDataQuery.CombineWhere(searchWhere, compositeWhere);
-        var bracketedCol   = $"[{sqlName}]";
+        var clonedRoot = CloneFilterTreeWithoutColumn(query.CompositeFilter, sqlName);
+        var (where, dp) = BuildDynamicReadWhere(new ClayDataQuery { SearchText = query.SearchText, CompositeFilter = clonedRoot });
+        var bracketedCol = $"[{sqlName.Replace("]", "]]")}]";
 
         var notBlank = isText
             ? $"{bracketedCol} IS NOT NULL AND {bracketedCol} <> ''"
@@ -440,7 +451,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             ) t
             """;
 
-        var distinctCount = (await Db.QueryAsync<int>(countSql, dp)).FirstOrDefault();
+        var distinctCount = (await Db.QueryRequiredAsync<int>(countSql, dp)).FirstOrDefault();
 
         var blankCheck = isText
             ? $"{bracketedCol} IS NULL OR {bracketedCol} = ''"
@@ -452,7 +463,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
                 {(blankWhere is null ? "" : $"WHERE {blankWhere}")}
             ) THEN 1 ELSE 0 END
             """;
-        var hasBlanks = (await Db.QueryAsync<int>(blankSql, dp)).FirstOrDefault() == 1;
+        var hasBlanks = (await Db.QueryRequiredAsync<int>(blankSql, dp)).FirstOrDefault() == 1;
 
         if (distinctCount > limit)
             return new DistinctValuesResult { Capped = true, HasBlanks = hasBlanks };
@@ -464,7 +475,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
             ORDER BY v
             """;
         dp.Add("lim", limit);
-        var rows      = await Db.QueryAsync<dynamic>(valuesSql, dp);
+        var rows      = await Db.QueryRequiredAsync<dynamic>(valuesSql, dp);
         var rawValues = ((IEnumerable<dynamic>)rows)
             .Select(r => (object?)((IDictionary<string, object>)r)["v"])
             .Select(v => v is DBNull ? null : v)
