@@ -373,8 +373,36 @@ function tryInitialFocus(root, state) {
     }
 
     state.initialHandled = true;
+    const first = editors(root)[0] ?? root;
     if ((isNeutralFocus(active, root) && state.generation === focusGeneration) || (modalPlaceholder && noInteraction))
-        (editors(root)[0] ?? root).focus();
+        first.focus();
+    if (modal && noInteraction && first !== root && document.activeElement === first)
+        state.initialEditor = { element: first, interaction: interactionGeneration };
+}
+
+function recoverInitialModalFocus(root, state, event) {
+    const initial = state.initialEditor;
+    if (initial?.element !== event.target)
+        return;
+
+    // Only recover a spontaneous first blur. Tab, clicks and a real destination
+    // belong to the user or another control and must not be overridden.
+    state.initialEditor = null;
+    const modal = modalFor(root);
+    if (!modal || initial.interaction !== interactionGeneration ||
+        (!isNeutralFocus(event.relatedTarget, root) && !isTrapPlaceholder(event.relatedTarget, modal)))
+        return;
+
+    state.recoveryFrame = requestAnimationFrame(() => {
+        state.recoveryFrame = null;
+        if (!state.ready || initial.interaction !== interactionGeneration || !document.hasFocus() ||
+            modalFor(root) !== modal || !visible(root) || !isActiveScope(root))
+            return;
+
+        const active = document.activeElement;
+        if (isNeutralFocus(active, root) || isTrapPlaceholder(active, modal))
+            (isEditor(root, initial.element) ? initial.element : editors(root)[0])?.focus();
+    });
 }
 
 function isNeutralFocus(active, root) {
@@ -383,7 +411,7 @@ function isNeutralFocus(active, root) {
 }
 
 function isTrapPlaceholder(active, modal) {
-    const trap = active?.closest(".mud-focus-trap");
+    const trap = active?.closest?.(".mud-focus-trap");
     return trap && modalFor(trap) === modal && (active === trap || active.parentElement === trap &&
         (active.matches(".mud-focus-trap-child-container") ||
             active.matches(".fixed") && active.matches(".pointer-events-none")));
@@ -439,8 +467,10 @@ export function update(root, ready, advanceOnEnter, focusOnReady = true) {
     if (!state) {
         state = { generation: focusGeneration, interaction: interactionGeneration, epoch: 0 };
         state.keyDown = event => onKeyDown(root, state, event);
+        state.focusOut = event => recoverInitialModalFocus(root, state, event);
         scopes.set(root, state);
         root.addEventListener("keydown", state.keyDown);
+        root.addEventListener("focusout", state.focusOut);
     }
 
     if (state.ready !== ready || state.advanceOnEnter !== advanceOnEnter)
@@ -458,7 +488,10 @@ export function detach(root) {
 
     if (state.frame)
         cancelAnimationFrame(state.frame);
+    if (state.recoveryFrame)
+        cancelAnimationFrame(state.recoveryFrame);
     root.removeEventListener("keydown", state.keyDown);
+    root.removeEventListener("focusout", state.focusOut);
     scopes.delete(root);
 }
 
