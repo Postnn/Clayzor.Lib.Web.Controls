@@ -220,7 +220,14 @@ public partial class ClayTreeView
         {
             long newL = ComputeNewLeft(siblings, dragged, target, zone);
 
-            try { await Mutations.ReorderAsync(dragged.RawId!, dragged.Parent?.RawId, newL); }
+            try
+            {
+                if (Options.ReorderNodeAsync is { } reorder)
+                {
+                    if (!await reorder(dragged, newL)) return;
+                }
+                else await Mutations.ReorderAsync(dragged.RawId!, dragged.Parent?.RawId, newL);
+            }
             catch (SqlException) { return; }
 
             await ReloadLevelAsync(dragged.Parent);
@@ -229,19 +236,30 @@ public partial class ClayTreeView
     }
 
     /// <summary>
-    /// Значение L для reorder: L сиблинга, после которого встаёт узел.
-    /// Для позиции «в начало» — L текущего первого сиблинга.
+    /// Значение L для reorder с учётом направления перемещения.
+    /// При движении вверх после цели используется следующий сосед или конец её поддерева.
     /// </summary>
     private static long ComputeNewLeft(IReadOnlyList<ClayTreeNode> siblings, ClayTreeNode dragged, ClayTreeNode target, string zone)
     {
         // Индекс цели среди сиблингов.
+        var draggedIdx = -1;
         var targetIdx = -1;
         for (var i = 0; i < siblings.Count; i++)
-            if (ReferenceEquals(siblings[i], target)) { targetIdx = i; break; }
+        {
+            if (ReferenceEquals(siblings[i], dragged)) draggedIdx = i;
+            if (ReferenceEquals(siblings[i], target)) targetIdx = i;
+        }
         if (targetIdx < 0) targetIdx = 0;
 
+        if (zone == "after" && draggedIdx > targetIdx)
+        {
+            return targetIdx + 1 < siblings.Count
+                ? siblings[targetIdx + 1].Left ?? 0L
+                : target.Right is long right ? right + 1 : (target.Left ?? 0L) + 2;
+        }
+
         // 'before' target → встаём перед target; сиблинг «после которого» — предыдущий.
-        // 'after'  target → встаём после target; сиблинг «после которого» — сам target.
+        // 'after' при движении вниз использует L самой цели и меняет её на старую L переносимого.
         ClayTreeNode? afterSibling;
         if (zone == "after")
             afterSibling = target;

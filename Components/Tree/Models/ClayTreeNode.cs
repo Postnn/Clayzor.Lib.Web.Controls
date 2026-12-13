@@ -56,6 +56,14 @@ public sealed class ClayTreeNode
     /// <summary>Дополнительные колонки строки — задел на будущее (контекстное меню, фильтры).</summary>
     public IReadOnlyDictionary<string, object?> Raw { get; init; } = new Dictionary<string, object?>();
 
+    /// <summary>Обновляет дополнительную колонку узла после подтверждённой записи.</summary>
+    public void SetRawValue(string key, object? value)
+    {
+        if (Raw is not IDictionary<string, object?> writable)
+            throw new InvalidOperationException("Дополнительные колонки узла доступны только для чтения.");
+        writable[key] = value;
+    }
+
     /// <summary>Узел сам удовлетворяет условиям фильтра (для пометки «(!)»).</summary>
     public bool IsMatch { get; set; }
 

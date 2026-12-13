@@ -16,6 +16,9 @@ public partial class ClayTreeView
     /// Ищет узел по строковому Id в загруженном дереве (обход в глубину от корней).
     /// Возвращает null, если узел не загружен в память.
     /// </summary>
+    /// <summary>Возвращает уже загруженный узел по строковому идентификатору.</summary>
+    public ClayTreeNode? FindById(string id) => FindNodeById(id);
+
     private ClayTreeNode? FindNodeById(string id)
     {
         foreach (var root in _roots)

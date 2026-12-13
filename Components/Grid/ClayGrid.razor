@@ -612,7 +612,7 @@
             }
         </Columns>
     </MudDataGrid>
-    @if (_opt.ShowPagination)
+    @if (_opt.ShowPagination && (_opt.Dynamic || TotalCount >= 10))
     {
         <div class="d-flex flex-wrap justify-space-between gap-2 mt-3 clay-grid-paginator" style="align-items:center">
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">

@@ -58,7 +58,7 @@ public sealed class ClayGridOptions
     /// <summary>Подсказка команды добавления.</summary>
     public string AddTooltip { get; set; } = "Добавить";
 
-    /// <summary>Показывать панель пагинации.</summary>
+    /// <summary>Разрешает панель пагинации; в статическом режиме она отображается от 10 записей.</summary>
     public bool ShowPagination { get; set; } = true;
 
     /// <summary>Показывать панель инструментов с заголовком и командами грида.</summary>

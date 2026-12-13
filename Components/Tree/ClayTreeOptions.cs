@@ -162,6 +162,9 @@ public sealed class ClayTreeOptions
     /// <summary>Прикладной перенос с исходными снимками узлов. Возвращает true при подтверждённой записи.</summary>
     public Func<ClayTreeNode, ClayTreeNode?, Task<bool>>? ReparentNodeAsync { get; set; }
 
+    /// <summary>Прикладной reorder с вычисленным L. Возвращает true при подтверждённой записи.</summary>
+    public Func<ClayTreeNode, long, Task<bool>>? ReorderNodeAsync { get; set; }
+
     /// <summary>Включает пункт «Редактировать» в контекстном меню узла. По умолчанию выключено.</summary>
     public bool EnableEdit { get; set; }
 

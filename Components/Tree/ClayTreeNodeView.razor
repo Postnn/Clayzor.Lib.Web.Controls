@@ -122,8 +122,8 @@
                 }
                 @foreach (var item in opt.CustomMenuItems)
                 {
-                    <MudMenuItem Icon="@item.Icon"
-                                 OnClick="@(async () => { await _menuRef.CloseAsync(); await treeView.InvokeCustomAsync(item, Node); })">@item.Label</MudMenuItem>
+                    <MudMenuItem Icon="@(item.GetIcon?.Invoke(Node) ?? item.Icon)"
+                                 OnClick="@(async () => { await _menuRef.CloseAsync(); await treeView.InvokeCustomAsync(item, Node); })">@(item.GetLabel?.Invoke(Node) ?? item.Label)</MudMenuItem>
                 }
             </ClayMenu>
         }
