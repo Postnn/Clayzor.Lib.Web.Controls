@@ -3,9 +3,32 @@
 @using MudBlazor
 
 <CascadingValue Value="(IClayTreeView)this" IsFixed="true">
-    <div class="clay-tree @Options.Class" style="@Options.Style">
+    <div class="clay-tree @(Options.PanelTitle is null ? null : "clay-tree--panel") @Options.Class"
+         style="@Options.Style">
         @* ── Панель фильтра ────────────────────────────────────────────── *@
-        @if (Options.ShowFilterToolbar && BuildFilterColumns().Count > 0)
+        @if (Options.PanelTitle is { } title)
+        {
+            <div class="territorial-search-tree-actions">
+                <span class="clay-tree-panel-title">@title</span>
+                <div class="d-flex align-center clay-tree-external-toolbar">
+                    <ClayTreeQuickSearch Tree="this" />
+                    @if (BuildFilterColumns().Count > 0)
+                    {
+                        <MudBadge Content="@ActiveFilterCount" Visible="@(ActiveFilterCount > 0)"
+                                  Color="Color.Primary" Overlap="true">
+                            <ClayButton Text="@(FilterTooltip ?? "Фильтр")"
+                                        Icon="@Icons.Material.Filled.FilterList" OnClick="OpenFilterDialogAsync" />
+                        </MudBadge>
+                    }
+                    @if (HasActiveFilter || HasQuickSearch)
+                    {
+                        <ClayButton Text="Очистить фильтр и поиск" Icon="@Icons.Material.Filled.Close" OnClick="ClearPanelAsync" />
+                    }
+                    <ClayButton Text="Обновить дерево" Icon="@Icons.Material.Filled.Refresh" OnClick="RefreshPanelAsync" />
+                </div>
+            </div>
+        }
+        else if (Options.ShowFilterToolbar && BuildFilterColumns().Count > 0)
         {
             <div class="clay-tree-toolbar">
                 <div class="clay-tree-toolbar-row">
@@ -73,3 +96,18 @@
         </div>
     </div>
 </CascadingValue>
+
+@code {
+    private Task RefreshPanelAsync() => HasActiveFilter || HasQuickSearch ? ApplyFilterAsync() : LoadRootsAsync();
+
+    private Task ClearPanelAsync()
+    {
+        if (HasQuickSearch)
+        {
+            _quickSearchText = string.Empty;
+            _quickSearchRevision++;
+        }
+
+        return ClearFilterAsync();
+    }
+}

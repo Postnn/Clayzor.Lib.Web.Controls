@@ -2012,6 +2012,21 @@ body {
     color: var(--mud-palette-text-primary);
 }
 
+.clay-tree--panel .clay-tree-scroll {
+    overscroll-behavior-y: contain;
+}
+
+.clay-tree--panel .clay-tree-external-toolbar {
+    flex: 1 1 11rem;
+    min-inline-size: 0;
+    justify-content: flex-end;
+}
+
+.clay-tree-panel-title {
+    padding-inline: 8px;
+    font-weight: 700;
+}
+
 .clay-tree-empty {
     display: flex;
     align-items: center;
@@ -3838,6 +3853,70 @@ body {
     min-width: 0;
     min-height: 0;
     padding: 8px;
+}
+
+.clay-tree-panel-layout {
+    --clay-tree-separator-width: .75rem;
+    --clay-tree-pane-width: clamp(208px, 27%, 384px);
+    display: grid;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    grid-template-columns: minmax(0, var(--clay-tree-pane-width)) var(--clay-tree-separator-width) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "tree-header . details-header" "tree separator details";
+}
+
+.clay-tree-panel-tree-header,
+.clay-tree-panel-details-header {
+    min-width: 0;
+    margin-bottom: .5rem;
+}
+
+.clay-tree-panel-tree-header { grid-area: tree-header; }
+.clay-tree-panel-details-header { grid-area: details-header; }
+.clay-tree-panel-pane { grid-area: tree; }
+
+.clay-tree-panel-details {
+    grid-area: details;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.clay-tree-panel-separator {
+    grid-area: separator;
+    cursor: col-resize;
+    touch-action: none;
+    display: grid;
+    place-items: center;
+}
+
+.clay-tree-panel-separator::before {
+    content: "";
+    inline-size: 2px;
+    block-size: 2rem;
+    border-radius: 2px;
+    background: var(--mud-palette-lines-default);
+}
+
+.clay-tree-panel-separator:hover::before,
+.clay-tree-panel-separator:focus-visible::before {
+    background: var(--mud-palette-primary);
+}
+
+@media (max-width: 650px) {
+    .clay-tree-panel-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 45dvh) minmax(0, 1fr);
+        grid-template-areas: "tree-header" "details-header" "tree" "details";
+        row-gap: .5rem;
+    }
+
+    .clay-tree-panel-separator {
+        display: none;
+    }
 }
 
 .territorial-search-tree-actions {
