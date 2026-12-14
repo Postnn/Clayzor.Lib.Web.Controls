@@ -301,6 +301,10 @@ body {
     padding-bottom: var(--clay-grid-cell-padding-y) !important;
 }
 
+.clay-grid .mud-table-body .mud-table-cell:has(.clay-form-field) {
+    padding-top: var(--clay-form-row-gap) !important;
+}
+
 .mud-table .mud-table-body .mud-table-row:hover {
     background-color: rgba(5, 22, 77, 0.04) !important;
 }
