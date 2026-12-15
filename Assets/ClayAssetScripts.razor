@@ -1,24 +1,24 @@
 <script src="_framework/blazor.web.js"></script>
-<script src="@(Root + "/js/clayDensity.js")"></script>
-<script src="_content/MudBlazor/MudBlazor.min.js"></script>
-<script src="_content/MudBlazor.Extensions/js/mudBlazorExtensions.js"></script>
+<script src="@Assets.Url("js/clayDensity.js")"></script>
+<script src="@Assets.LibraryUrl("MudBlazor/MudBlazor.min.js")"></script>
+<script src="@Assets.LibraryUrl("MudBlazor.Extensions/js/mudBlazorExtensions.js")"></script>
 @if (LocalScript is not null)
 {
     <script src="@LocalScript"></script>
 }
 @foreach (var name in Scripts)
 {
-    <script src="@($"{Root}/js/{name}.js")"></script>
+    <script src="@Assets.Url($"js/{name}.js")"></script>
 }
-<script type="module" src="@(Root + "/js/clayEditorFocus.js")"></script>
+<script type="module" src="@Assets.Url("js/clayEditorFocus.js")"></script>
 @if (Drafts)
 {
-    <script src="@(Root + "/js/clayDraftStore.js")"></script>
+    <script src="@Assets.Url("js/clayDraftStore.js")"></script>
 }
 
 @code {
-    /// <summary>Каталог версии, выбранной при загрузке страницы.</summary>
-    [Parameter, EditorRequired] public string Root { get; set; } = ClayAssetPath.Local;
+    /// <summary>Пути ресурсов и метка кеша для текущей страницы.</summary>
+    [Parameter, EditorRequired] public ClayAssetPath Assets { get; set; } = ClayAssetPath.Local;
 
     /// <summary>Клиентский черновик подключается только при включённой настройке.</summary>
     [Parameter] public bool Drafts { get; set; }
