@@ -115,3 +115,61 @@ window.clayOpen = function (url, target, defaults) {
     const options = Object.assign({ width: 1100, height: 700, left: 50, top: 50, resizable: true }, defaults || {});
     return window.clayFormWindow.open(targetUrl.toString(), formKey, options);
 };
+
+// V4 передаёт результат как POST с JSON, закодированным функцией escape().
+window.clayDialogResult = {
+    async finish(callback, control, key, multiple, value) {
+        const owner = window.opener;
+        if (!callback) {
+            if (owner?.closed) return false;
+            if (owner) owner.focus();
+            window.close();
+            return true;
+        }
+        if (owner?.closed) return false;
+        const form = document.createElement("form");
+        form.method = "post";
+        form.action = callback;
+        const fields = {
+            control, escaped: "1", multiReturn: multiple ? "2" : "1",
+            value: value === 0 ? "0" : escape(JSON.stringify(value))
+        };
+        if (key) fields.callbackkey = key;
+        for (const [name, content] of Object.entries(fields)) {
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = name;
+            input.value = content;
+            form.appendChild(input);
+        }
+        if (key && new URL(callback).origin === window.location.origin) {
+            const response = await fetch(callback, {
+                method: "POST", body: new URLSearchParams(new FormData(form)), credentials: "same-origin"
+            });
+            if (!response.ok || response.redirected) return false;
+            if (owner && !owner.closed) owner.focus();
+            window.close();
+            return true;
+        }
+        document.body.appendChild(form);
+        form.submit();
+        return true;
+    },
+
+    open(url, key, receiver) {
+        const child = window.clayFormWindow.openHandle(url, "employee-search",
+            { width: 1100, height: 700, resizable: true }, "users-" + key);
+        if (!child) return false;
+        const timer = setInterval(() => {
+            if (!child.closed) return;
+            clearInterval(timer);
+            receiver.invokeMethodAsync("Closed", key).catch(() => {});
+        }, 500);
+        return true;
+    },
+
+    focus(field) {
+        document.querySelector('[data-clay-field="' + CSS.escape(field) + '"] input:not([type=hidden]),' +
+            '[data-clay-field="' + CSS.escape(field) + '"] textarea')?.focus();
+    }
+};
