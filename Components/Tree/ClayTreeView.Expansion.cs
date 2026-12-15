@@ -34,12 +34,13 @@ public partial class ClayTreeView
     /// <summary>
     /// Восстанавливает ОДИН путь от корня до целевой ноды.
     /// Ведущий ориентир — выделенная нода; если нет — якорь LastExpandedId.
-    /// Если активен фильтр — восстановление не выполняется (набор уже построен).
+    /// Если активен пользовательский фильтр — восстановление не выполняется (набор уже построен).
+    /// Фильтр по умолчанию не мешает восстановлению пути и выделения.
     /// </summary>
     private async Task RestoreStateAsync()
     {
         if (!Options.PersistExpandedState) return;
-        if (IsFilterActive) return; // фильтр важнее состояния
+        if (IsFilterActive && !_isDefaultOnly && _dataSource is not IClayTreeSearchSource) return; // пользовательский фильтр важнее состояния
 
         var state = await (CustomStateStore ?? StateStore).LoadAsync(Options.TreeId);
         if (state is null)
