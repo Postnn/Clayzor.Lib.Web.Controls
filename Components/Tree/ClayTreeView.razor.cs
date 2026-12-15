@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Clayzor.Lib.DALC;
 using Clayzor.Lib.Entities.Tree;
 using Clayzor.Lib.Web.Controls.Components.Form;
@@ -178,7 +179,9 @@ public partial class ClayTreeView : ComponentBase, IClayTreeView, IDisposable
             return Db;
         }
 
-        var cs = WebConfigExtensions.ReadConnectionStringFromWebConfig(Options.ConnectionStringName);
+        var configuration = Services.GetService(typeof(IConfiguration)) as IConfiguration;
+        var cs = configuration?.GetConnectionString(Options.ConnectionStringName)
+                 ?? WebConfigExtensions.ReadConnectionStringFromWebConfig(Options.ConnectionStringName);
         if (cs is null)
         {
             _resolvedCsName = null;

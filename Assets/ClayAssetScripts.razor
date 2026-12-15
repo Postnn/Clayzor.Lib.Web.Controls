@@ -1,0 +1,36 @@
+<script src="_framework/blazor.web.js"></script>
+<script src="@(Root + "/js/clayDensity.js")"></script>
+<script src="_content/MudBlazor/MudBlazor.min.js"></script>
+<script src="_content/MudBlazor.Extensions/js/mudBlazorExtensions.js"></script>
+@if (LocalScript is not null)
+{
+    <script src="@LocalScript"></script>
+}
+@foreach (var name in Scripts)
+{
+    <script src="@($"{Root}/js/{name}.js")"></script>
+}
+<script type="module" src="@(Root + "/js/clayEditorFocus.js")"></script>
+@if (Drafts)
+{
+    <script src="@(Root + "/js/clayDraftStore.js")"></script>
+}
+
+@code {
+    /// <summary>Каталог версии, выбранной при загрузке страницы.</summary>
+    [Parameter, EditorRequired] public string Root { get; set; } = ClayAssetPath.Local;
+
+    /// <summary>Клиентский черновик подключается только при включённой настройке.</summary>
+    [Parameter] public bool Drafts { get; set; }
+
+    /// <summary>Прикладной скрипт, выполняемый до инициализации компонентов.</summary>
+    [Parameter] public string? LocalScript { get; set; }
+
+    private static readonly string[] Scripts =
+    [
+        "clayColumnSettings", "clayGridColumnDrag", "clayGridPrint", "clayGridExcel",
+        "clayGridTimeZone", "clayGridScroll", "clayGridInline", "clayTreePaging",
+        "clayTreeDnd", "clayTree", "clayGridShare", "claySelect",
+        "claySelectAdvancedSearch", "clayFormWindow", "clayNavigationMenu", "clayTooltipViewport"
+    ];
+}

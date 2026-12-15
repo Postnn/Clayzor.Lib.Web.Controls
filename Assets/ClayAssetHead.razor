@@ -1,0 +1,12 @@
+@using System.Text.Json
+@if (Root != ClayAssetPath.Local)
+{
+    var imports = new Dictionary<string, string> { ["./_content/Clayzor/"] = Root + "/" };
+    <script type="importmap">@((MarkupString)JsonSerializer.Serialize(new { imports }))</script>
+}
+<link href="@(Root + "/css/clay.css")" rel="stylesheet" />
+
+@code {
+    /// <summary>Каталог версии, выбранной при загрузке страницы.</summary>
+    [Parameter, EditorRequired] public string Root { get; set; } = ClayAssetPath.Local;
+}
