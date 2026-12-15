@@ -1,12 +1,18 @@
 @using System.Text.Json
-@if (Root != ClayAssetPath.Local)
+@if (Assets.Version is not null)
 {
-    var imports = new Dictionary<string, string> { ["./_content/Clayzor/"] = Root + "/" };
+    var imports = Modules.ToDictionary(name => $"./_content/Clayzor/js/{name}.js",
+        name => Assets.Url($"js/{name}.js"));
     <script type="importmap">@((MarkupString)JsonSerializer.Serialize(new { imports }))</script>
 }
-<link href="@(Root + "/css/clay.css")" rel="stylesheet" />
+<link href="@Assets.LibraryUrl("MudBlazor/MudBlazor.min.css")" rel="stylesheet" />
+<link href="@Assets.LibraryUrl("MudBlazor.Extensions/mudBlazorExtensions.min.css")" rel="stylesheet" />
+<link href="@Assets.Url("css/clay.css")" rel="stylesheet" />
 
 @code {
-    /// <summary>Каталог версии, выбранной при загрузке страницы.</summary>
-    [Parameter, EditorRequired] public string Root { get; set; } = ClayAssetPath.Local;
+    private static readonly string[] Modules =
+        ["clayEditorFocus", "clayFieldChange", "clayTreePanel", "clayTransientSensitiveInputs"];
+
+    /// <summary>Пути ресурсов и метка кеша для текущей страницы.</summary>
+    [Parameter, EditorRequired] public ClayAssetPath Assets { get; set; } = ClayAssetPath.Local;
 }

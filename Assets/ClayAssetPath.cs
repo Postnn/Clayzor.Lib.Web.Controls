@@ -3,13 +3,29 @@ using Microsoft.Extensions.Configuration;
 namespace Clayzor.Lib.Web.Controls.Assets;
 
 /// <summary>Выбирает единый каталог ресурсов для всей загрузки страницы.</summary>
-public static class ClayAssetPath
+/// <param name="Root">Корень CSS и JavaScript.</param>
+/// <param name="Version">Метка кеша для общей публикации.</param>
+public sealed record ClayAssetPath(string Root, string? Version)
 {
     /// <summary>Локальная статика RCL при автономной разработке.</summary>
-    public const string Local = "_content/Clayzor";
+    public static ClayAssetPath Local { get; } = new("_content/Clayzor", null);
+
+    /// <summary>Адрес общих библиотек в IIS. При автономном запуске используется локальный _content.</summary>
+    public string? LibraryRoot { get; private init; }
+
+    /// <summary>Формирует адрес сторонней статики с меткой конкретного комплекта библиотек.</summary>
+    public string LibraryUrl(string file) => LibraryRoot is null
+        ? $"_content/{file}"
+        : $"{LibraryRoot}/{file}?v={LibraryVersion}";
+
+    private string? LibraryVersion { get; init; }
+
+    /// <summary>Добавляет версию к адресу файла без изменения физического пути.</summary>
+    public string Url(string relativePath) =>
+        Version is null ? $"{Root}/{relativePath}" : $"{Root}/{relativePath}?v={Version}";
 
     /// <summary>Читает атомарно заменяемый указатель Styles при полном запросе страницы.</summary>
-    public static string Resolve(IConfiguration configuration)
+    public static ClayAssetPath Resolve(IConfiguration configuration)
     {
         var path = configuration["ClayStyles:ActiveFile"];
         if (string.IsNullOrWhiteSpace(path))
@@ -25,6 +41,13 @@ public static class ClayAssetPath
             || uri.Scheme is not ("http" or "https") || uri.Query.Length != 0 || uri.Fragment.Length != 0)
             throw new InvalidDataException("Для общих ресурсов требуется абсолютный HTTP(S) адрес URI_styles.");
 
-        return $"{uri.AbsoluteUri.TrimEnd('/')}/Clayzor/releases/{version}";
+        var styles = uri.AbsoluteUri.TrimEnd('/');
+        var assets = new ClayAssetPath($"{styles}/Clayzor", version);
+        var hash = configuration["ClayLibraries:Hash"];
+        if (string.IsNullOrEmpty(hash))
+            return assets;
+        if (hash.Length != 64 || !hash.All(char.IsAsciiHexDigit))
+            throw new InvalidDataException("Проверьте контрольную сумму ClayLibraries:Hash.");
+        return assets with { LibraryRoot = $"{assets.Root}/Libraries", LibraryVersion = hash };
     }
 }
