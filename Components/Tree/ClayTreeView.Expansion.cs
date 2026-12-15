@@ -49,6 +49,25 @@ public partial class ClayTreeView
             return;
         }
 
+        if (state.ExpandedIds is { } open)
+        {
+            _selectedIds.Clear();
+            _selectedIds.UnionWith(state.SelectedIds);
+            var pending = new Queue<ClayTreeNode>(_roots);
+            var visited = new HashSet<string>();
+            while (pending.TryDequeue(out var branch))
+            {
+                if (!branch.HasChildren || !open.Contains(branch.Id) || !visited.Add(branch.Id)) continue;
+                await EnsureChildrenLoadedAsync(branch);
+                if (!branch.IsLoaded) continue;
+                branch.IsExpanded = true;
+                _expanded.Add(branch.Id);
+                foreach (var child in branch.Children) pending.Enqueue(child);
+            }
+            StateHasChanged();
+            return;
+        }
+
         // Ведущий ориентир: выделенная нода, иначе якорь
         var targetId = state.SelectedIds.Count > 0
             ? state.SelectedIds.First()
