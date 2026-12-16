@@ -1,14 +1,14 @@
 @namespace Clayzor.Lib.Web.Controls.Components.Tree
 
 <MudTextField T="string"
-              Value="@(Tree?.QuickSearchText ?? string.Empty)"
-              ValueChanged="SearchAsync"
+              @bind-Value="_input"
+              OnKeyDown="KeyDownAsync"
+              OnClearButtonClick="ClearAsync"
               Placeholder="Быстрый поиск"
               aria-label="Быстрый поиск"
               Adornment="Adornment.Start"
               AdornmentIcon="@Icons.Material.Filled.Search"
               Immediate="true"
-              DebounceInterval="300"
               Clearable="true"
               Disabled="@(Tree is null)"
               Variant="Variant.Outlined"
@@ -19,9 +19,26 @@
     /// <summary>Дерево, к которому применяется быстрый поиск.</summary>
     [Parameter] public ClayTreeView? Tree { get; set; }
 
-    private async Task SearchAsync(string value)
+    private ClayTreeView? _owner;
+    private string? _input;
+    private string? _applied;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
     {
-        if (Tree is not null)
-            await Tree.QuickSearchAsync(value);
+        if (ReferenceEquals(_owner, Tree) && _applied == Tree?.QuickSearchText) return;
+        _owner = Tree;
+        _input = _applied = Tree?.QuickSearchText;
+    }
+
+    private Task KeyDownAsync(KeyboardEventArgs args) =>
+        args.Key == "Enter" && !args.Repeat ? ApplyAsync(_input) : Task.CompletedTask;
+
+    private Task ClearAsync() => ApplyAsync("");
+
+    private Task ApplyAsync(string? value)
+    {
+        _input = _applied = value?.Trim() ?? "";
+        return Tree?.QuickSearchAsync(_applied) ?? Task.CompletedTask;
     }
 }
