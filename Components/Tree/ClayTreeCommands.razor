@@ -1,0 +1,15 @@
+@namespace Clayzor.Lib.Web.Controls.Components.Tree
+
+@foreach (var command in Commands)
+{
+    var badge = command.Badge?.Invoke();
+    <MudBadge @key="command" Content="@badge" Visible="@(!string.IsNullOrEmpty(badge))" Color="Color.Primary" Overlap="true">
+        <ClayButton Icon="@command.Icon" Text="@(command.Tooltip?.Invoke() ?? command.Text)" AriaLabel="@command.Text" OnClick="@command.OnClick"
+                    Disabled="@(!command.OnClick.HasDelegate || command.IsDisabled?.Invoke() == true)" />
+    </MudBadge>
+}
+
+@code {
+    /// <summary>Команды в порядке отображения на панели дерева.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ClayTreeCommand> Commands { get; set; } = [];
+}
