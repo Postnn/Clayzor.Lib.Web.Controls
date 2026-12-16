@@ -3902,6 +3902,11 @@ body {
     gap: 8px;
 }
 
+/* Первая строка поиска выровнена с полем в соседней панели дерева. */
+.clay-search-panel.pa-4 {
+    padding-top: 12px !important;
+}
+
 .clay-search-panel > .clay-search-controls {
     flex: none;
 }
