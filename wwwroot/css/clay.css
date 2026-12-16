@@ -2438,7 +2438,7 @@ body {
     border-bottom: 2px solid var(--clay-gold);
 }
 
-.clay-search-page > .clay-page-bar {
+:is(.clay-search-page, .inventory-list-page) > .clay-page-bar {
     margin-bottom: 8px;
 }
 
@@ -3862,8 +3862,8 @@ body {
     min-height: 0;
 }
 
-/* ClaySearchPage: поиск, выдача и закреплённый список выбора. */
-.clay-search-entry {
+/* ClaySearchPage. Старые селекторы сохраняют оформление открытых окон при обновлении приложений. */
+:is(.clay-search-entry, .users-search-entry) {
     display: flex;
     align-items: center;
     gap: var(--clay-form-row-gap, .5rem);
@@ -3872,12 +3872,12 @@ body {
     max-inline-size: 24rem;
 }
 
-.clay-search-input {
+:is(.clay-search-input, .users-search-input) {
     flex: 1 1 auto;
     min-inline-size: 0;
 }
 
-.clay-search-input .clay-field-label {
+:is(.clay-search-input, .users-search-input) .clay-field-label {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -3885,7 +3885,7 @@ body {
     overflow: hidden;
 }
 
-.clay-search-results {
+:is(.clay-search-results, .users-search-results, .inventory-home__grid) {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -3893,12 +3893,12 @@ body {
     min-block-size: 0;
 }
 
-.clay-search-matches {
+:is(.clay-search-matches, .users-search-matches) {
     min-block-size: 0;
     overflow: auto;
 }
 
-.clay-search-selection {
+:is(.clay-search-selection, .users-selected-employees) {
     display: flex;
     flex-direction: column;
     flex: 0 0 auto;
@@ -3908,19 +3908,19 @@ body {
     background: var(--mud-palette-background);
 }
 
-.clay-search-selection > .clay-grid {
+:is(.clay-search-selection, .users-selected-employees) > .clay-grid {
     min-block-size: 0;
     overflow: auto;
 }
 
-.clay-search-selection-actions {
+:is(.clay-search-selection-actions, .users-selection-actions) {
     display: flex;
     flex: 0 0 auto;
     flex-wrap: wrap;
     gap: var(--clay-form-row-gap, .5rem);
 }
 
-.clay-search-controls {
+:is(.clay-search-controls, .users-search-controls) {
     display: flex;
     flex: 1 1 0;
     min-inline-size: 0;
@@ -3929,12 +3929,12 @@ body {
     align-items: center;
 }
 
-.clay-search-controls > .clay-checkbox {
+:is(.clay-search-controls, .users-search-controls) > .clay-checkbox {
     flex: 0 0 auto;
     max-inline-size: 100%;
 }
 
-.clay-search-controls > .clay-checkbox .clay-checkbox-label {
+:is(.clay-search-controls, .users-search-controls) > .clay-checkbox .clay-checkbox-label {
     white-space: normal;
 }
 
@@ -3943,7 +3943,7 @@ body {
         overflow-y: auto;
     }
 
-    .clay-search-selection {
+    :is(.clay-search-selection, .users-selected-employees) {
         position: sticky;
         inset-block-end: 0;
         z-index: 1;
