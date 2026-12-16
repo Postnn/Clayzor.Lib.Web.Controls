@@ -1,0 +1,35 @@
+@namespace Clayzor.Lib.Web.Controls.Components
+
+@if (!HasMenu)
+{
+    <div class="clay-page-bar">
+        <div class="clay-page-bar__content">
+            @if (!string.IsNullOrWhiteSpace(Title))
+            {
+                <MudText Typo="Typo.h5" HtmlTag="h1" Class="clay-page-title clay-page-bar__title">@Title</MudText>
+            }
+            @if (ChildContent is not null)
+            {
+                <div class="clay-page-bar__commands">@ChildContent</div>
+            }
+        </div>
+        <div class="clay-page-bar__actions">@EntityFormActions</div>
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(Title))
+{
+    <MudText Typo="Typo.h5" HtmlTag="h1" Class="clay-page-title mt-2 mb-3">@Title</MudText>
+}
+
+@code {
+    /// <summary>Заголовок рабочей области. Пустое значение скрывает заголовок.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Действия оформления и справки уже размещены в общем меню.</summary>
+    [Parameter] public bool HasMenu { get; set; }
+
+    /// <summary>Поиск и другие команды слева от действий оформления на странице без меню.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter(Name = "EntityFormActions")] private RenderFragment? EntityFormActions { get; set; }
+}

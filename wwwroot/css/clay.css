@@ -2426,6 +2426,64 @@ body {
 }
 
 /* ── Общие контролы форм ── */
+/* Верхняя полоса страниц без меню. Правая группа не участвует в переносе поиска. */
+.clay-page-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: start;
+    column-gap: var(--clay-form-row-gap, .5rem);
+    flex: none;
+    min-height: 34px;
+    background: var(--mud-palette-surface);
+    border-bottom: 2px solid var(--clay-gold);
+}
+
+:is(.clay-search-page, .inventory-list-page) > .clay-page-bar {
+    margin-bottom: 8px;
+}
+
+.clay-page-bar__content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--clay-form-row-gap, .5rem) 12px;
+    min-width: 0;
+    align-self: start;
+}
+
+.clay-page-bar__title {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    min-width: 0;
+    min-height: 34px;
+    margin: 0;
+}
+
+.clay-page-bar__commands {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+@media (max-width: 650px) {
+    .clay-page-bar__commands {
+        flex-basis: 100%;
+    }
+}
+
+.clay-page-bar__actions {
+    grid-column: 2;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+}
+
+.clay-page-bar__actions > [role="group"],
+.clay-navigation-menu__actions > [role="group"] {
+    flex-wrap: nowrap !important;
+}
+
 .clay-page-title {
     font-size: 0.875rem;
     font-weight: 700;
@@ -3763,22 +3821,26 @@ body {
     background: var(--mud-palette-surface);
 }
 
+/* В основном макете Inventory действия до загрузки меню располагаются у края полосы. */
+.mud-main-content:has(.clay-page-bar) > .inventory-layout-actions {
+    right: 5px;
+    min-height: 34px;
+    display: flex;
+    align-items: center;
+}
+
 .mud-main-content:has(.clay-navigation-menu) > .inventory-layout-actions {
     display: none;
 }
 
-.mud-main-content:has(.inventory-home) {
-    padding: 0 5px 5px !important;
-}
-
-.mud-layout:has(.inventory-list-page) {
+.mud-layout:has(.clay-search-page, .inventory-list-page) {
     display: flex;
     flex-direction: column;
     height: 100dvh;
     overflow: hidden;
 }
 
-.mud-main-content:has(.inventory-list-page) {
+.mud-main-content:has(.clay-search-page, .inventory-list-page) {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -3787,16 +3849,105 @@ body {
     padding: 0 5px 5px !important;
 }
 
-.mud-main-content:has(.inventory-list-page) > .inventory-main-menu {
+.mud-main-content:has(.clay-search-page, .inventory-list-page) > .inventory-main-menu {
     flex: 0 0 auto;
 }
 
+.clay-search-page,
 .inventory-list-page {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+}
+
+/* ClaySearchPage. Старые селекторы сохраняют оформление открытых окон при обновлении приложений. */
+:is(.clay-search-entry, .users-search-entry) {
+    display: flex;
+    align-items: center;
+    gap: var(--clay-form-row-gap, .5rem);
+    flex: 1 1 13rem;
+    min-inline-size: min(100%, 13rem);
+    max-inline-size: 24rem;
+}
+
+:is(.clay-search-input, .users-search-input) {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+}
+
+:is(.clay-search-input, .users-search-input) .clay-field-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+}
+
+:is(.clay-search-results, .users-search-results, .inventory-home__grid) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+}
+
+:is(.clay-search-matches, .users-search-matches) {
+    min-block-size: 0;
+    overflow: auto;
+}
+
+:is(.clay-search-selection, .users-selected-employees) {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    max-block-size: min(45dvh, 24rem);
+    gap: .5rem;
+    margin-block-start: auto;
+    background: var(--mud-palette-background);
+}
+
+:is(.clay-search-selection, .users-selected-employees) > .clay-grid {
+    min-block-size: 0;
+    overflow: auto;
+}
+
+:is(.clay-search-selection-actions, .users-selection-actions) {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: var(--clay-form-row-gap, .5rem);
+}
+
+:is(.clay-search-controls, .users-search-controls) {
+    display: flex;
+    flex: 1 1 0;
+    min-inline-size: 0;
+    gap: var(--clay-form-row-gap, .5rem);
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+:is(.clay-search-controls, .users-search-controls) > .clay-checkbox {
+    flex: 0 0 auto;
+    max-inline-size: 100%;
+}
+
+:is(.clay-search-controls, .users-search-controls) > .clay-checkbox .clay-checkbox-label {
+    white-space: normal;
+}
+
+@media (max-width: 650px) {
+    .mud-main-content:has(.clay-search-page) {
+        overflow-y: auto;
+    }
+
+    :is(.clay-search-selection, .users-selected-employees) {
+        position: sticky;
+        inset-block-end: 0;
+        z-index: 1;
+    }
 }
 
 .type-equipment-layout {
@@ -3924,6 +4075,7 @@ body {
     }
 }
 
+.clay-search-toolbar,
 .territorial-search-tree-actions {
     display: flex;
     flex: 0 0 auto;
@@ -3933,10 +4085,12 @@ body {
     gap: 4px;
 }
 
+.clay-search-toolbar > .mud-button,
 .territorial-search-tree-actions > .mud-button {
     flex-shrink: 0;
 }
 
+.clay-search-summary,
 .territorial-search-tree-summary {
     flex: 0 0 auto;
     padding: 0 8px 4px;
