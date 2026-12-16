@@ -3893,6 +3893,26 @@ body {
     min-block-size: 0;
 }
 
+/* Единая рамка блока поиска и результатов. Вложенная поверхность не дублирует рамку. */
+.clay-search-panel {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+    gap: 8px;
+}
+
+.clay-search-panel > .clay-search-controls {
+    flex: none;
+}
+
+.clay-search-panel .clay-search-embedded.mud-paper {
+    padding: 0 !important;
+    border: 0;
+    border-radius: 0 !important;
+    box-shadow: none;
+}
+
 :is(.clay-search-matches, .users-search-matches) {
     min-block-size: 0;
     overflow: auto;
