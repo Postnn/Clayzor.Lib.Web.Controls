@@ -12,3 +12,9 @@ public sealed class ClayEntityFormOptions
     /// <summary>Уровень тени контейнера.</summary>
     public int Elevation { get; set; } = 1;
 }
+
+/// <summary>Сведения о последнем сохранении записи. Время передаётся в UTC.</summary>
+public sealed record ClayChangeInfo(int? EmployeeId, string? EmployeeName, DateTime? ChangedAt, string? EmployeeUrl = null)
+{
+    internal bool HasData => ChangedAt.HasValue && (EmployeeId.HasValue || !string.IsNullOrWhiteSpace(EmployeeName));
+}
