@@ -1,0 +1,23 @@
+@namespace Clayzor.Lib.Web.Controls.Components
+
+<div class="clay-search-page inventory-list-page @Class">
+    <ClayPageHeader Title="@Title" HasMenu="@HasMenu" ChildContent="@Commands" />
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>Заголовок поиска или текущего списка.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Над рабочей областью уже выведено меню с действиями окна.</summary>
+    [Parameter] public bool HasMenu { get; set; }
+
+    /// <summary>Команды в верхней полосе страницы без меню, между названием и действиями окна.</summary>
+    [Parameter] public RenderFragment? Commands { get; set; }
+
+    /// <summary>Дерево, таблица или другое содержимое рабочей области.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>Дополнительный класс страницы.</summary>
+    [Parameter] public string? Class { get; set; }
+}

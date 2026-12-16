@@ -40,7 +40,7 @@ public partial class ClayTreeView
     private async Task RestoreStateAsync()
     {
         if (!Options.PersistExpandedState) return;
-        if (IsFilterActive && !_isDefaultOnly && _dataSource is not IClayTreeSearchSource) return; // пользовательский фильтр важнее состояния
+        if (IsFilterActive && !_isDefaultOnly) return; // пользовательский фильтр важнее состояния
 
         var state = await (CustomStateStore ?? StateStore).LoadAsync(Options.TreeId);
         if (state is null)
