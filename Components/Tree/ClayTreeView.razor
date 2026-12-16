@@ -24,6 +24,7 @@
                     {
                         <ClayButton Text="Очистить фильтр и поиск" Icon="@Icons.Material.Filled.Close" OnClick="ClearPanelAsync" />
                     }
+                    <ClayTreeCommands Commands="Options.AdditionalCommands" />
                     <ClayButton Text="Обновить дерево" Icon="@Icons.Material.Filled.Refresh" OnClick="RefreshPanelAsync" />
                 </div>
             </div>
@@ -46,6 +47,7 @@
                                     Icon="@Icons.Material.Filled.Close"
                                     OnClick="@ClearTreeFilterAsync" />
                     }
+                    <ClayTreeCommands Commands="Options.AdditionalCommands" />
                     @if (_isFiltering)
                     {
                         <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" />
