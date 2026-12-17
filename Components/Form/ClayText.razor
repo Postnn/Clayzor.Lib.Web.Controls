@@ -1,9 +1,10 @@
 <div class="clay-text">
-    <ClayTextBox Value="@Value" ValueChanged="@ValueChanged" Options="_boxOptions" />
+    <ClayTextBox @ref="_textBox" Value="@Value" ValueChanged="@ValueChanged" Options="_boxOptions" />
 </div>
 
 @code {
     private readonly ClayTextBoxOptions _boxOptions = new();
+    private ClayTextBox? _textBox;
 
     /// <summary>Текущее значение.</summary>
     [Parameter] public string? Value { get; set; }
@@ -13,6 +14,12 @@
 
     /// <summary>Настройки внешнего вида и поведения.</summary>
     [Parameter] public ClayTextOptions? Options { get; set; }
+
+    /// <summary>Переводит фокус в текстовое поле по явной команде владельца.</summary>
+    public async Task FocusAsync()
+    {
+        if (_textBox is not null) await _textBox.FocusAsync();
+    }
 
     /// <inheritdoc />
     protected override void OnParametersSet()

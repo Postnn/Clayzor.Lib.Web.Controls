@@ -1,0 +1,25 @@
+@namespace Clayzor.Lib.Web.Controls.Components.Form
+
+<section class="clay-filter-section @_opt.Class" role="group" aria-label="@_opt.Label">
+    @if (_opt.ShowHeader && Header is not null)
+    {
+        <div class="clay-filter-section__header">@Header</div>
+    }
+    <div class="clay-filter-section__body">@ChildContent</div>
+</section>
+
+@code {
+    private ClayFilterSectionOptions _opt = new();
+
+    /// <summary>Содержимое заголовка секции.</summary>
+    [Parameter] public RenderFragment? Header { get; set; }
+
+    /// <summary>Элементы фильтра.</summary>
+    [Parameter, EditorRequired] public required RenderFragment ChildContent { get; set; }
+
+    /// <summary>Настройки секции.</summary>
+    [Parameter] public ClayFilterSectionOptions? Options { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet() => _opt = Options ?? new ClayFilterSectionOptions();
+}

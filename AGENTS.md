@@ -50,6 +50,7 @@
 | **ClayDbReconnectOverlay** — оверлей при недоступности SQL Server | — |
 | **ClayButton** — обёртка `MudTooltip` + `MudIconButton` с авто-сбросом тултипа | — |
 | **ClayField** — общий каркас label/контрол/ошибка; `LabelPlacement=Above` по умолчанию, `Left` для компактных форм и `Above` на узком экране | — |
+| **ClayFilterSection** — секция фильтров с общей полосой заголовка для поисковых форм | — |
 | **ClayText / ClayTextBox / ClayTextArea / ClayNumber / ClayDatePicker / ClayTime** — общие поля форм по аналогии с legacy; используют `ClayField` с внешним label, центрируют placeholder и переиспользуют механику `ClayTextBox`. `ClayTextBoxOptions.Sensitive` исключает значение из черновиков независимо от `InputType`, поэтому авторизованные секреты могут отображаться обычным текстом без потери защиты черновика | — |
 | **ClayDropDownList** — нередактируемый список фиксированных значений по аналогии с legacy; использует `ClayField`, штатную рамку фокуса без внутреннего outline и компактный popup | — |
 | **ClayRadioGroup\<TValue\>** — типизированная radio-группа для enum и других фактических значений поля, без индексов вариантов | — |

@@ -60,6 +60,9 @@
         _fieldOptions.For = _inputId;
     }
 
+    /// <summary>Переводит фокус в поле ввода по явной команде владельца.</summary>
+    public async Task FocusAsync() => await _field.FocusAsync();
+
     /// <inheritdoc />
     protected override void OnInitialized() => _focus = new(JS);
 
