@@ -147,6 +147,22 @@ function editors(root) {
         .sort((left, right) => order(left) - order(right));
 }
 
+// При открытии нужен свободный ввод. Для Tab, Enter и явного возврата
+// к инициатору сохраняем весь набор редакторов, включая списки и флажки.
+function acceptsInitialText(element) {
+    if (element.closest('[readonly], [aria-readonly="true"], .mud-readonly, [data-clay-fixed-picker], .clay-date, .clay-time, .mud-input-numeric'))
+        return false;
+    if (element.tagName === "TEXTAREA" || element.getAttribute("contenteditable") === "true")
+        return true;
+    return element.tagName === "INPUT" && plainInputTypes.has(element.type) && element.type !== "number" &&
+        !["numeric", "decimal", "none"].includes(element.getAttribute("inputmode")) &&
+        !element.getAttribute("id")?.startsWith("clay-number-");
+}
+
+function firstTextEditor(root) {
+    return editors(root).find(acceptsInitialText);
+}
+
 // Первое поле может появиться только после загрузки справочников.
 // Наблюдение ограничено экземпляром страницы и прекращается при первом взаимодействии.
 export function focusSearchPage(root) {
@@ -170,15 +186,15 @@ export function focusSearchPage(root) {
                 stop();
                 return;
             }
-            const first = editors(root)[0] ?? Array.from(root.querySelectorAll(".clay-tree input"))
-                .find(input => visible(input) && !input.disabled && !input.readOnly && input.tabIndex >= 0);
+            const first = firstTextEditor(root) ?? Array.from(root.querySelectorAll(".clay-tree input"))
+                .find(input => acceptsInitialText(input) && visible(input) && !input.matches(":disabled") && input.tabIndex >= 0);
             if (!first) return;
             stop();
             first.focus();
         });
     }
     observer.observe(root, { subtree: true, childList: true, attributes: true,
-        attributeFilter: ["disabled", "readonly", "inert", "hidden", "aria-disabled"] });
+        attributeFilter: ["disabled", "readonly", "inert", "hidden", "aria-disabled", "aria-readonly", "aria-hidden", "type", "inputmode"] });
     schedule();
 }
 
@@ -414,7 +430,7 @@ function tryInitialFocus(root, state) {
     }
 
     state.initialHandled = true;
-    const first = editors(root)[0] ?? root;
+    const first = firstTextEditor(root) ?? root;
     if ((isNeutralFocus(active, root) && state.generation === focusGeneration) || (modalPlaceholder && noInteraction))
         first.focus();
     if (modal && noInteraction && first !== root && document.activeElement === first)
@@ -442,7 +458,7 @@ function recoverInitialModalFocus(root, state, event) {
 
         const active = document.activeElement;
         if (isNeutralFocus(active, root) || isTrapPlaceholder(active, modal))
-            (isEditor(root, initial.element) ? initial.element : editors(root)[0])?.focus();
+            (isEditor(root, initial.element) && acceptsInitialText(initial.element) ? initial.element : firstTextEditor(root))?.focus();
     });
 }
 
