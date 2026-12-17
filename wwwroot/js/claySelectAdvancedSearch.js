@@ -46,7 +46,8 @@ window.claySelectAdvancedSearch = window.claySelectAdvancedSearch || {
         };
 
         const onMessage = async event => {
-            if (event.origin !== target.origin || event.source !== child || this.requests[requestId] !== request
+            // Закрытие окна отменяет выбор, даже если таймер ещё не снял обработчик.
+            if (event.origin !== target.origin || event.source !== child || child.closed || this.requests[requestId] !== request
                 || ((!acknowledged || request.proof) && request.applying)) return;
 
             const message = event.data;

@@ -246,6 +246,17 @@ body {
     font-size: var(--clay-font-size);
 }
 
+.clay-overflow-tooltip {
+    position: fixed;
+    pointer-events: none;
+    max-width: min(42rem, calc(100vw - 16px));
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--mud-palette-text-primary);
+    color: var(--mud-palette-surface);
+    text-align: start;
+}
+
 .mud-button-filled.mud-button-filled-primary {
     background-color: var(--lh-navy) !important;
     transition: background-color 0.15s ease;
@@ -368,6 +379,18 @@ body {
 
 :root[data-density="extra-compact"] .clay-form-field :is(input, textarea).mud-input-root {
     padding-inline: var(--clay-select-input-padding-x);
+}
+
+.clay-field--left .mud-input-control.clay-form-field {
+    margin-bottom: 0;
+}
+
+.clay-form-field.clay-dropdown .mud-input > div.mud-input-slot {
+    padding-inline-start: var(--clay-select-input-padding-x);
+}
+
+:root[data-density="extra-compact"] .clay-field--left > .clay-field-label {
+    padding-top: min(6px, max(0px, (var(--clay-control-height) - 1.5em) / 2));
 }
 
 .clay-field--left {
@@ -2002,6 +2025,28 @@ body {
     margin: 0;
 }
 
+/* Размер лупы и отступы зависят от высоты поля в выбранной плотности. */
+.clay-tree-quick-search .mud-input.mud-input-outlined.mud-input-adorned-start {
+    --search-icon-size: min(24px, calc(var(--clay-control-height) - 6px));
+    padding-inline-start: min(14px, calc(var(--clay-control-height) - 16px));
+}
+
+.clay-tree-quick-search .mud-input-adornment-start {
+    margin-inline-end: calc(var(--clay-control-height) / 4);
+}
+
+.clay-tree-quick-search .mud-input-adornment-start .mud-icon-root {
+    width: var(--search-icon-size);
+    height: var(--search-icon-size);
+    font-size: var(--search-icon-size);
+}
+
+.clay-tree-quick-search .mud-input.mud-input-outlined > input.mud-input-root.mud-input-root-margin-dense {
+    padding-block: 0;
+    height: 100%;
+    box-sizing: border-box;
+}
+
 .clay-tree-toolbar-info {
     padding: 2px 0 4px 0;
     font-size: 0.75rem;
@@ -2587,9 +2632,6 @@ body {
 .clay-entity-form-footer {
     flex: 0 0 auto;
     padding: 4px 12px;
-    border-top: 1px solid var(--mud-palette-lines-default);
-    background: var(--mud-palette-surface);
-    box-shadow: none;
 }
 
 .clay-entity-form-footer:not(:has(.clay-changed-label, .clay-presence-indicator)) {

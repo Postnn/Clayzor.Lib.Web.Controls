@@ -21,11 +21,16 @@
                 }
             </div>
         </MudPaper>
-        @if (Footer is not null && !_initialLoadPending)
+        @if (!_initialLoadPending && (Footer is not null || Changed?.HasData == true))
         {
-            <MudPaper Class="clay-entity-form-footer" MaxWidth="@_opt.MaxWidth" Elevation="0">
+            <footer class="clay-entity-form-footer" style="max-width:@_opt.MaxWidth">
                 @Footer
-            </MudPaper>
+                @if (Changed is { HasData: true } change)
+                {
+                    <ClayChanged ChangedById="change.EmployeeId" ChangedByName="@change.EmployeeName"
+                                 ChangedAt="change.ChangedAt" ChangedByUrl="@change.EmployeeUrl" />
+                }
+            </footer>
         }
         <MudOverlay Visible="@(_loadingVisible || _busyScope.IsVisible)" Absolute="true" DarkBackground="false">
             <div class="clay-busy">
@@ -56,7 +61,10 @@
     /// <summary>Прокручиваемое содержимое формы.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>Содержимое под нижней границей формы.</summary>
+    /// <summary>Данные для единой строки «Изменил» под содержимым формы.</summary>
+    [Parameter] public ClayChangeInfo? Changed { get; set; }
+
+    /// <summary>Дополнительное содержимое подвала, например панель присутствия.</summary>
     [Parameter] public RenderFragment? Footer { get; set; }
 
     /// <summary>Настройки ширины и оформления формы.</summary>

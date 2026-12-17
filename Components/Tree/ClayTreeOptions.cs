@@ -127,6 +127,9 @@ public sealed class ClayTreeOptions
     /// <summary>Заголовок панели дерева с быстрым поиском и командами. Пустое значение сохраняет обычный вид дерева.</summary>
     public string? PanelTitle { get; set; }
 
+    /// <summary>Дополнительные кнопки встроенной или внешней панели дерева.</summary>
+    public IReadOnlyList<ClayTreeCommand> AdditionalCommands { get; set; } = [];
+
     /// <summary>
     /// Явный список колонок дерева, доступных для фильтрации.
     /// Если не задан или после исключений пуст — кнопка фильтра не показывается.
@@ -144,6 +147,9 @@ public sealed class ClayTreeOptions
 
     /// <summary>Доступное имя области дерева.</summary>
     public string AccessibleLabel { get; set; } = "Дерево";
+
+    /// <summary>Сообщение при отсутствии узлов после успешной загрузки или поиска.</summary>
+    public string EmptyText { get; set; } = "Нет данных";
     /// <summary>Возвращает разрешённую владельцем цепочку предков для восстановления пути.</summary>
     public Func<string, Task<IReadOnlyList<string>>>? LoadStatePathAsync { get; set; }
 
