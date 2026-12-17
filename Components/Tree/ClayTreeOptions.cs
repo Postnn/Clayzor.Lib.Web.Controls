@@ -147,6 +147,9 @@ public sealed class ClayTreeOptions
 
     /// <summary>Доступное имя области дерева.</summary>
     public string AccessibleLabel { get; set; } = "Дерево";
+
+    /// <summary>Сообщение при отсутствии узлов после успешной загрузки или поиска.</summary>
+    public string EmptyText { get; set; } = "Нет данных";
     /// <summary>Возвращает разрешённую владельцем цепочку предков для восстановления пути.</summary>
     public Func<string, Task<IReadOnlyList<string>>>? LoadStatePathAsync { get; set; }
 
