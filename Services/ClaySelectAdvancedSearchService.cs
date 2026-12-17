@@ -72,6 +72,21 @@ public sealed class ClaySelectAdvancedSearchService : IAsyncDisposable
                 : await apply(ClaySelectExternalResult<TItem, TValue>.FromValue(id), token);
         }, cancellationToken);
 
+    /// <summary>Принимает один элемент ClaySelect с кодом и подписью без повторной загрузки по коду.</summary>
+    public Task<bool> OpenItemAsync<TItem, TValue>(string url, Func<int, string, TItem> create,
+        Func<ClaySelectExternalResult<TItem, TValue>, CancellationToken, Task<ClaySelectReturnDecision>> apply,
+        CancellationToken cancellationToken = default) where TItem : class =>
+        OpenAcknowledgedCoreAsync(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(url, "returnFormat", "items"),
+            false, async (value, token) =>
+            {
+                if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 1 ||
+                    value[0].ValueKind != JsonValueKind.Object || !value[0].TryGetProperty("value", out var key) ||
+                    key.ValueKind != JsonValueKind.Number || !key.TryGetInt32(out var id) || id <= 0 ||
+                    !value[0].TryGetProperty("label", out var label) || label.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(label.GetString())) return ClaySelectReturnDecision.Rejected;
+                return await apply(ClaySelectExternalResult<TItem, TValue>.FromItem(create(id, label.GetString()!)), token);
+            }, cancellationToken);
+
     /// <summary>Открывает выбор с перепривязкой только до первой передачи результата.</summary>
     public Task<bool> OpenRecoverableAsync(string url, bool multiple, string proof,
         Func<CancellationToken, Task<bool>> ready, Func<string, CancellationToken, Task> saveRequest,

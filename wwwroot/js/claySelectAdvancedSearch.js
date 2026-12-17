@@ -7,6 +7,8 @@ window.claySelectAdvancedSearch = window.claySelectAdvancedSearch || {
         if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password)
             throw new Error('Invalid advanced search URL');
         const searchUrl = target.href;
+        const singleItem = !multiple && [...target.searchParams].some(([key, val]) =>
+            key.toLowerCase() === 'returnformat' && val === 'items');
         for (const key of [...target.searchParams.keys()]) {
             if (['return', 'requestid', 'returnorigin', 'returnack'].includes(key.toLowerCase()))
                 target.searchParams.delete(key);
@@ -56,7 +58,7 @@ window.claySelectAdvancedSearch = window.claySelectAdvancedSearch || {
 
             const message = event.data;
             if (message?.type !== 'clay-select-return' || message.requestId !== requestId
-                || Array.isArray(message.value) !== multiple || !Object.hasOwn(message, 'value') || message.value == null) return;
+                || (singleItem ? !Array.isArray(message.value) || message.value.length !== 1 : Array.isArray(message.value) !== multiple) || !Object.hasOwn(message, 'value') || message.value == null) return;
             if (acknowledged && (!Number.isInteger(message.revision) || message.revision < 1
                 || message.revision > 2147483647 || !/^[0-9a-f]{32}$/.test(message.receipt))) return;
 
@@ -153,11 +155,14 @@ window.claySelectAdvancedSearch = window.claySelectAdvancedSearch || {
         const query = new Map();
         for (const [name, value] of new URLSearchParams(window.location.search)) {
             const key = name.toLowerCase();
-            if (!['return', 'requestid', 'returnorigin', 'returnack'].includes(key)) continue;
+            if (!['return', 'requestid', 'returnorigin', 'returnack', 'returnformat'].includes(key)) continue;
             if (query.has(key)) return false;
             query.set(key, value);
         }
-        if (query.get('return') !== (Array.isArray(value) ? '2' : '1') || query.get('requestid') !== requestId) return false;
+        if (query.get('requestid') !== requestId) return false;
+        if (query.get('return') === '1' && query.get('returnformat') === 'items') {
+            if (!Array.isArray(value) || value.length !== 1) return false;
+        } else if (query.get('return') !== (Array.isArray(value) ? '2' : '1')) return false;
         let openerOrigin;
         try { openerOrigin = opener.location.origin; }
         catch (_) { openerOrigin = document.referrer ? new URL(document.referrer).origin : null; }
@@ -211,5 +216,9 @@ window.claySelectAdvancedSearch = window.claySelectAdvancedSearch || {
         return prepared.sending;
     },
 
+    finishGrant: function (saved) {
+        window.returnValue = saved ? '11' : false;
+        if (window.opener) window.close();
+    },
     close: function () { if (window.opener) window.close(); }
 };
