@@ -1,13 +1,44 @@
 @namespace Clayzor.Lib.Web.Controls.Components
 
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
 <PageTitle>@Title</PageTitle>
 
-<div class="clay-search-page inventory-list-page @Class">
+<div @ref="_root" class="clay-search-page inventory-list-page @Class">
     <ClayPageHeader Title="@(HideTitle ? null : Title)" HasMenu="@HasMenu" ChildContent="@Commands" />
     @ChildContent
 </div>
 
 @code {
+    private ElementReference _root;
+    private IJSObjectReference? _focus;
+    private bool _disposed;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Clayzor/js/clayEditorFocus.js");
+            if (module == null) return;
+            if (_disposed) { await module.DisposeAsync(); return; }
+            _focus = module;
+            await module.InvokeVoidAsync("focusSearchPage", _root);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_focus == null) return;
+        try { await _focus.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+
     /// <summary>Заголовок поиска или текущего списка.</summary>
     [Parameter] public string? Title { get; set; }
 

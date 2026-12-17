@@ -7,6 +7,10 @@ window.claySelectAdvancedSearch = window.claySelectAdvancedSearch || {
         if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password)
             throw new Error('Invalid advanced search URL');
         const searchUrl = target.href;
+        for (const key of [...target.searchParams.keys()]) {
+            if (['return', 'requestid', 'returnorigin', 'returnack'].includes(key.toLowerCase()))
+                target.searchParams.delete(key);
+        }
         target.searchParams.set('return', multiple ? '2' : '1');
         target.searchParams.set('requestId', requestId);
         target.searchParams.set('returnOrigin', window.location.origin);
@@ -146,15 +150,21 @@ window.claySelectAdvancedSearch = window.claySelectAdvancedSearch || {
     returnValue: function (requestId, value) {
         const opener = window.opener;
         if (!opener || opener.closed || !/^[a-f\d]{32}$/i.test(requestId) || value == null) return false;
-        const query = new URLSearchParams(window.location.search);
-        if (query.get('return') !== (Array.isArray(value) ? '2' : '1') || query.get('requestId') !== requestId) return false;
+        const query = new Map();
+        for (const [name, value] of new URLSearchParams(window.location.search)) {
+            const key = name.toLowerCase();
+            if (!['return', 'requestid', 'returnorigin', 'returnack'].includes(key)) continue;
+            if (query.has(key)) return false;
+            query.set(key, value);
+        }
+        if (query.get('return') !== (Array.isArray(value) ? '2' : '1') || query.get('requestid') !== requestId) return false;
         let openerOrigin;
         try { openerOrigin = opener.location.origin; }
         catch (_) { openerOrigin = document.referrer ? new URL(document.referrer).origin : null; }
-        if (!openerOrigin || openerOrigin === 'null' || query.get('returnOrigin') !== openerOrigin) return false;
+        if (!openerOrigin || openerOrigin === 'null' || query.get('returnorigin') !== openerOrigin) return false;
 
         const message = { type: 'clay-select-return', requestId, value };
-        if (query.get('returnAck') !== '1') {
+        if (query.get('returnack') !== '1') {
             opener.postMessage(message, openerOrigin);
             return true;
         }

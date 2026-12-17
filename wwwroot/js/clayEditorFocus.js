@@ -109,14 +109,20 @@ function editorScope(element) {
     const explicit = element?.closest(scopeSelector);
     if (explicit && modalFor(explicit) === modalFor(element)) return explicit;
     const fallback = element?.closest(fallbackScopeSelector);
-    return fallback && modalFor(fallback) === modalFor(element) ? fallback : null;
+    if (fallback && modalFor(fallback) === modalFor(element)) return fallback;
+
+    // На страницах поиска переход инициирует сам редактор после подтверждения выбора.
+    // Дерево и таблица обрабатывают клавиатуру независимо от полей страницы.
+    const page = element?.closest(".clay-search-page");
+    return page && modalFor(page) === modalFor(element) &&
+        !element.closest(".clay-tree, .clay-tree-panel-pane, [data-clay-editor-exclude]") ? page : null;
 }
 
 function scopeState(root) {
     if (!root) return null;
     let state = scopes.get(root);
     if (!state && !root.matches(scopeSelector)) {
-        state = { ready: true, advanceOnEnter: true, epoch: 0 };
+        state = { ready: true, advanceOnEnter: !root.matches(".clay-search-page"), epoch: 0 };
         scopes.set(root, state);
     }
     return state;
@@ -139,6 +145,41 @@ function editors(root) {
     return Array.from(root.querySelectorAll(editorSelector))
         .filter(element => isEditor(root, element))
         .sort((left, right) => order(left) - order(right));
+}
+
+// Первое поле может появиться только после загрузки справочников.
+// Наблюдение ограничено экземпляром страницы и прекращается при первом взаимодействии.
+export function focusSearchPage(root) {
+    if (!root?.isConnected) return;
+    const state = scopeState(root);
+    if (state.initialHandled) return;
+    state.initialHandled = true;
+    const generation = focusGeneration;
+    const observer = new MutationObserver(schedule);
+    let frame;
+    function stop() {
+        observer.disconnect();
+        if (frame) cancelAnimationFrame(frame);
+    }
+    function schedule() {
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+            frame = null;
+            if (!root.isConnected || focusGeneration !== generation || !isActiveScope(root) ||
+                !isNeutralFocus(document.activeElement, root)) {
+                stop();
+                return;
+            }
+            const first = editors(root)[0] ?? Array.from(root.querySelectorAll(".clay-tree input"))
+                .find(input => visible(input) && !input.disabled && !input.readOnly && input.tabIndex >= 0);
+            if (!first) return;
+            stop();
+            first.focus();
+        });
+    }
+    observer.observe(root, { subtree: true, childList: true, attributes: true,
+        attributeFilter: ["disabled", "readonly", "inert", "hidden", "aria-disabled"] });
+    schedule();
 }
 
 function ownsFocus(origin) {

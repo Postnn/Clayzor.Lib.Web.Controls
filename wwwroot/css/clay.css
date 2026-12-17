@@ -2511,7 +2511,7 @@ body {
 }
 
 .clay-page-bar__commands {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
 }
 
