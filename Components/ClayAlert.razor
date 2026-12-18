@@ -1,0 +1,52 @@
+@namespace Clayzor.Lib.Web.Controls.Components
+
+@if (!_dismissed && (ChildContent != null || !string.IsNullOrWhiteSpace(Message)))
+{
+    <MudAlert @attributes="Attributes" Severity="Severity" ShowCloseIcon="true" CloseIconClicked="DismissAsync">
+        @if (ChildContent != null)
+        {
+            @ChildContent
+        }
+        else
+        {
+            @Message
+        }
+    </MudAlert>
+}
+
+@code {
+    /// <summary>Уровень сообщения.</summary>
+    [Parameter] public Severity Severity { get; set; } = Severity.Normal;
+
+    /// <summary>Текст уведомления. Изменение текста показывает его заново.</summary>
+    [Parameter] public string? Message { get; set; }
+
+    /// <summary>При двусторонней привязке очищает только текст уведомления.</summary>
+    [Parameter] public EventCallback<string?> MessageChanged { get; set; }
+
+    /// <summary>Разметка многострочного сообщения.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Версия содержимого для сообщений с разметкой.</summary>
+    [Parameter] public object? ContentKey { get; set; }
+
+    /// <summary>Оформление и дополнительные атрибуты MudAlert.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attributes { get; set; }
+
+    private bool _dismissed;
+    private (string? Message, object? Key, Severity Severity) _previous;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        var current = (Message, ContentKey, Severity);
+        if (!_previous.Equals(current)) _dismissed = false;
+        _previous = current;
+    }
+
+    private async Task DismissAsync()
+    {
+        _dismissed = true;
+        await MessageChanged.InvokeAsync(null);
+    }
+}
