@@ -25,6 +25,14 @@ else
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) await JS.InvokeVoidAsync("ClayFormHelp.register");
+        if (!firstRender) return;
+        try
+        {
+            await JS.InvokeVoidAsync("ClayFormHelp.register");
+        }
+        catch (Exception error) when (error is JSException or InvalidOperationException)
+        {
+            Snackbar.Add("Справка по F1 недоступна. Используйте кнопку справки.", Severity.Info);
+        }
     }
 }
