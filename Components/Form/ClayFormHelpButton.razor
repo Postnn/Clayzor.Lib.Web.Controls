@@ -1,16 +1,17 @@
 @using Clayzor.Lib.Web.Settings
 @inject ClayAppSettings Settings
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
 @if (FormUrl is { } url)
 {
     <ClayButton Icon="@Icons.Material.Outlined.HelpOutline" Text="Документация"
-                Href="@url" Target="_blank" Class="ms-2" />
+                Href="@url" Target="_blank" Class="ms-2 clay-form-help" />
 }
 else
 {
     <ClayButton Icon="@Icons.Material.Outlined.HelpOutline" Text="Справка не настроена"
-                AriaLabel="Справка" OnClick="NotifyHelpUnavailable" Class="ms-2" />
+                AriaLabel="Справка" OnClick="NotifyHelpUnavailable" Class="ms-2 clay-form-help" />
 }
 
 @code {
@@ -20,4 +21,10 @@ else
     private string? FormUrl => Form is null ? null : ClayFormHelpUrl.Resolve(Settings.UriWikiHelp, Form);
 
     private void NotifyHelpUnavailable() => Snackbar.Add("Справка не настроена", Severity.Info);
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("ClayFormHelp.register");
+    }
 }
