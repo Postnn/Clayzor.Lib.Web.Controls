@@ -58,8 +58,11 @@ public sealed class ClayGridOptions
     /// <summary>Подсказка команды добавления.</summary>
     public string AddTooltip { get; set; } = "Добавить";
 
-    /// <summary>Разрешает панель пагинации; в статическом режиме она отображается от 10 записей.</summary>
+    /// <summary>Разрешает панель в Dynamic, при нескольких страницах или от 10 записей. Отключение скрывает и счётчик.</summary>
     public bool ShowPagination { get; set; } = true;
+
+    /// <summary>Показывает только количество записей, если пагинация разрешена, но панель скрыта.</summary>
+    public bool ShowTotalWhenPagerHidden { get; set; } = false;
 
     /// <summary>Показывать панель инструментов с заголовком и командами грида.</summary>
     public bool ShowToolbar { get; set; } = true;

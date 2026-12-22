@@ -13,6 +13,10 @@ public partial class ClayGrid<TEntity> where TEntity : class
         ? (int)Math.Ceiling((double)TotalCount / _pageSize)
         : 1;
 
+    private bool ShouldShowPagination =>
+        _opt.ShowPagination &&
+        (_opt.Dynamic || _totalPages > 1 || TotalCount >= 10);
+
     private async Task OnPageSizeChangedAsync(int value)
     {
         _pageSize = value;
