@@ -2,6 +2,7 @@
 @using MudBlazor.Extensions
 @using MudBlazor.Extensions.Options
 @inject IDialogService Dialogs
+@inject NavigationManager Navigation
 
 @{ base.BuildRenderTree(__builder); }
 
@@ -9,7 +10,10 @@
     /// <inheritdoc/>
     protected override RenderFragment Commands => @<text>
         @BeforeOk
-        <ClayToolbarButton Options="Ok" Disabled="@(!CanSave)" OnClick="@(()=>Execute(Command.Ok))" />
+        @if (!Embedded)
+        {
+            <ClayToolbarButton Options="Ok" Disabled="@(!CanSave)" OnClick="@(()=>Execute(Command.Ok))" />
+        }
         @BeforeApply
         <ClayToolbarButton Options="Apply" Disabled="@(!CanSave)" OnClick="@(()=>Execute(Command.Apply))" />
         @BeforeRefresh
@@ -39,17 +43,27 @@
     /// <summary>Новая сущность без постоянного ключа.</summary>
     [Parameter] public bool IsNew { get; set; }
     /// <summary>Сохранить, принять ключ и снимок. Вернуть true только для актуального успеха.</summary>
-    [Parameter, EditorRequired] public Func<Task<bool>> SaveAsync { get; set; } = null!;
+    [Parameter] public Func<Task<bool>>? SaveAsync { get; set; }
+    /// <summary>Владелец единой операции записи и завершения (true — OK, false — применение).</summary>
+    [Parameter] public EventCallback<bool> OnCommit { get; set; }
+    /// <summary>Сценарий отмены владельца с собственным протоколом ревизий черновика.</summary>
+    [Parameter] public EventCallback OnEditorCancel { get; set; }
+    /// <summary>Встроенный редактор без отдельного закрытия по OK.</summary>
+    [Parameter] public bool Embedded { get; set; }
+    /// <summary>Версия ввода или исходного объекта для защиты решений после ожидания.</summary>
+    [Parameter] public object? Revision { get; set; }
     /// <summary>Завершить подтверждённое сохранение с закрытием и возвратом результата.</summary>
-    [Parameter, EditorRequired] public EventCallback OnSavedClose { get; set; }
+    [Parameter] public EventCallback OnSavedClose { get; set; }
     /// <summary>Закрыть без передачи результата сохранения.</summary>
-    [Parameter, EditorRequired] public EventCallback OnDiscardClose { get; set; }
+    [Parameter] public EventCallback OnDiscardClose { get; set; }
     /// <summary>Полностью перечитать редактор или восстановить начальные значения новой записи.</summary>
     [Parameter, EditorRequired] public EventCallback OnReload { get; set; }
     /// <summary>Обновить уведомления без замены локального ввода.</summary>
     [Parameter, EditorRequired] public EventCallback OnRefreshNotifications { get; set; }
     /// <summary>Состояние ввода с учётом непринятых значений и версии черновика.</summary>
-    [Parameter, EditorRequired] public Func<Task<ClayEditorState?>> ReadStateAsync { get; set; } = null!;
+    [Parameter] public Func<Task<ClayEditorState?>>? ReadStateAsync { get; set; }
+    private Task<ClayEditorState?> StateAsync() => ReadStateAsync?.Invoke() ??
+        Task.FromResult<ClayEditorState?>(new(Modified,0,0));
 
     private static readonly ClayToolbarButtonOptions Ok = new() { Text="OK", Icon=Icons.Material.Filled.Check, Title="Сохранить и закрыть", Color=Color.Primary, Variant=Variant.Filled };
     private static readonly ClayToolbarButtonOptions Apply = new() { Text="Применить", Icon=Icons.Material.Filled.Save, Title="Сохранить без закрытия" };
@@ -58,6 +72,18 @@
 
     private enum Command { Ok, Apply, Refresh, Cancel }
     private bool _busy, _disposed;
+    private long _routeVersion;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Navigation.LocationChanged += RouteChanged;
+    }
+
+    private void RouteChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+        => Interlocked.Increment(ref _routeVersion);
+
     private Command? _pending;
     private IDialogReference? _dialog;
     private bool CanSave => Modified && !SaveBlocked && !_busy && !_disposed;
@@ -71,6 +97,7 @@
             return;
         }
         if (command is Command.Ok or Command.Apply && !CanSave) return;
+        var version=_routeVersion;
         _busy=true;
         try
         {
@@ -79,16 +106,26 @@
                 _pending=null;
                 if (command is Command.Ok or Command.Apply)
                 {
-                    var saved=await SaveAsync();
-                    if (_disposed) return;
-                    if (saved && command==Command.Ok)
+                    if (OnCommit.HasDelegate)
                     {
-                        await OnSavedClose.InvokeAsync();
-                        return;
+                        await OnCommit.InvokeAsync(command==Command.Ok);
+                        if (command==Command.Ok) return;
                     }
-                    if (saved) await OnReload.InvokeAsync();
+                    else
+                    {
+                        var saved=await (SaveAsync ?? throw new InvalidOperationException("Не задана команда сохранения."))();
+                        if (_disposed) return;
+                        if (saved && command==Command.Ok)
+                        {
+                            await OnSavedClose.InvokeAsync();
+                            return;
+                        }
+                        if (saved) await OnReload.InvokeAsync();
+                    }
                 }
-                else if (await ReadStateAsync() is {} state && !_disposed)
+                else if (command==Command.Cancel && OnEditorCancel.HasDelegate)
+                    await OnEditorCancel.InvokeAsync();
+                else if (await StateAsync() is {} state && !_disposed)
                 {
                     if (command==Command.Refresh)
                     {
@@ -97,7 +134,7 @@
                     }
                     else await CancelAsync(state);
                 }
-                if (_pending is not {} next) return;
+                if (_pending is not {} next || version!=_routeVersion) return;
                 command=next;
             } while (!_disposed);
         }
@@ -111,6 +148,8 @@
             await OnDiscardClose.InvokeAsync();
             return;
         }
+        var version=_routeVersion;
+        var revision=Revision;
         var parameters=new DialogParameters { [nameof(ClayEditorCancelDialog.AllowReset)]=!ResetBlocked };
         if (IsNew) parameters[nameof(ClayEditorCancelDialog.ResetText)]="Вернуть исходные значения";
         _dialog=await Dialogs.ShowExAsync<ClayEditorCancelDialog>("Отмена изменений",parameters,
@@ -119,7 +158,7 @@
         {
             if (_disposed) { _dialog.Close(); return; }
             if (await _dialog.Result is not { Canceled:false,Data:ClayEditorCancelChoice choice } ||
-                choice==ClayEditorCancelChoice.Continue || _disposed || await ReadStateAsync()!=state || _disposed) return;
+                choice==ClayEditorCancelChoice.Continue || _disposed || await StateAsync()!=state || !Equals(Revision,revision) || version!=_routeVersion || _disposed) return;
             if (choice==ClayEditorCancelChoice.ResetAndStay && !ResetBlocked) await OnReload.InvokeAsync();
             else if (choice==ClayEditorCancelChoice.CloseWithoutSaving) await OnDiscardClose.InvokeAsync();
         }
@@ -130,6 +169,7 @@
     public override void Dispose()
     {
         _disposed=true;
+        Navigation.LocationChanged -= RouteChanged;
         _dialog?.Close();
         base.Dispose();
     }
