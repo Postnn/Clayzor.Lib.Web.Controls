@@ -33,6 +33,7 @@ public sealed class ClayFilterJsonConverter : JsonConverter<IClayFilterNode>
         return nodeType switch
         {
             "group"  => DeserializeGroup(root),
+            "condition" => new ClayNamedCondition(root.GetProperty("kind").GetString() ?? "", root.GetProperty("id").GetInt32()),
             "column" => DeserializeColumnFilter(root),
             "value"  => DeserializeValueFilter(root),
             _ => throw new JsonException($"Unknown filter node type: {nodeType}"),
@@ -47,6 +48,11 @@ public sealed class ClayFilterJsonConverter : JsonConverter<IClayFilterNode>
         {
             case ClayFilterGroupNode group:
                 WriteGroup(writer, group);
+                break;
+            case ClayNamedCondition condition:
+                writer.WriteString(TypeDiscriminator, "condition");
+                writer.WriteString("kind", condition.Kind);
+                writer.WriteNumber("id", condition.Id);
                 break;
             case ColumnFilter leaf:
                 WriteColumnFilter(writer, leaf);

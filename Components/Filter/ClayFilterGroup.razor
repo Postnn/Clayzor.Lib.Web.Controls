@@ -30,6 +30,16 @@
             @ClayFilterStrings.AddGroup
         </MudButton>
 
+        @if (Conditions is not null)
+        {
+            <MudMenu Label="Доп. условие" StartIcon="@Icons.Material.Filled.PlaylistAdd" Size="Size.Small"
+                     Disabled="@(Conditions.Count == 0)" title="@(Conditions.Count == 0 ? "Нет доступных условий" : "Добавить дополнительное условие")">
+                @foreach (var choice in Conditions)
+                {
+                    <MudMenuItem OnClick="@(async () => { Node.Nodes.Add(choice); await NotifyChanged(); })">@choice.Label</MudMenuItem>
+                }
+            </MudMenu>
+        }
         <MudSpacer />
 
         @if (!IsRoot)
@@ -74,12 +84,21 @@
         }
         else if (node is ClayFilterGroupNode group)
         {
-            <ClayFilterGroup Node="@group"
+            <ClayFilterGroup Conditions="@Conditions" Node="@group"
                               Columns="@Columns"
                               LookupOptions="@LookupOptions"
                               IsRoot="false"
                               OnChanged="@NotifyChanged"
                               OnRemove="@(() => RemoveNode(capturedIndex))" />
+        }
+        else if (node is ClayNamedCondition condition)
+        {
+            <div class="clay-filter-leaf">
+                <MudIcon Icon="@Icons.Material.Filled.PlaylistAddCheck" Size="Size.Small" />
+                <MudText Typo="Typo.body2" Class="flex-grow-1">@condition.Label</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
+                    OnClick="@(() => RemoveNode(capturedIndex))" title="@ClayFilterStrings.DeleteCondition" />
+            </div>
         }
         else if (node is ValueFilter vf)
         {

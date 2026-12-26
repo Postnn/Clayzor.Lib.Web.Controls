@@ -4,16 +4,23 @@
         <MudText>@Message</MudText>
     </DialogContent>
     <DialogActions>
-        <ClayToolbarButton Options="ContinueOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.Continue))" />
-        <ClayToolbarButton Options="CloseOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.CloseWithoutSaving))" />
-        @if (AllowReset)
-        {
-            <ClayToolbarButton Options="ResetOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.ResetAndStay))" />
-        }
+        <div class="clay-editor-scope-contents" @onkeydown="HandleKey">
+            <ClayToolbarButton Options="ContinueOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.Continue))" />
+            <ClayToolbarButton Options="CloseOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.CloseWithoutSaving))" />
+            @if (AllowReset)
+            {
+                <ClayToolbarButton Options="ResetOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.ResetAndStay))" />
+            }
+        </div>
     </DialogActions>
 </MudDialog>
 
 @code {
+    private void HandleKey(KeyboardEventArgs args)
+    {
+        if (args.Key=="Escape" && !args.Repeat) Dialog?.Cancel();
+    }
+
     [CascadingParameter] private IMudDialogInstance? Dialog { get; set; }
 
     /// <summary>Заголовок вопроса в контексте вызывающей формы.</summary>

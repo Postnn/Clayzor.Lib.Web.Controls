@@ -37,10 +37,16 @@ public static class ClayCompositeSqlBuilder
         DynamicParameters parameters,
         ISet<string> knownColumns,
         IReadOnlyDictionary<string, string>? columnNameMap = null)
+        => Build(root, parameters, knownColumns, columnNameMap, null);
+
+    /// <summary>Разрешает ссылки только через проверенное серверное сопоставление.</summary>
+    public static string? Build(ClayFilterGroupNode? root, DynamicParameters parameters,
+        ISet<string> knownColumns, IReadOnlyDictionary<string, string>? columnNameMap,
+        Func<ClayNamedCondition, string>? resolve)
     {
         if (root is null) return null;
         int counter = 0;
-        return BuildGroup(root, parameters, knownColumns, columnNameMap, ref counter);
+        return BuildGroup(root, resolve, parameters, knownColumns, columnNameMap, ref counter);
     }
 
     /// <summary>
@@ -49,7 +55,7 @@ public static class ClayCompositeSqlBuilder
     /// Если ни один дочерний узел не дал фрагмента — возвращает null.
     /// </summary>
     private static string? BuildGroup(
-        ClayFilterGroupNode group,
+        ClayFilterGroupNode group, Func<ClayNamedCondition, string>? resolve,
         DynamicParameters parameters,
         ISet<string> knownColumns,
         IReadOnlyDictionary<string, string>? columnNameMap,
@@ -62,7 +68,9 @@ public static class ClayCompositeSqlBuilder
             string? fragment = node switch
             {
                 ClayFilterGroupNode nestedGroup
-                    => BuildGroup(nestedGroup, parameters, knownColumns, columnNameMap, ref counter),
+                    => BuildGroup(nestedGroup, resolve, parameters, knownColumns, columnNameMap, ref counter),
+                ClayNamedCondition condition => resolve?.Invoke(condition) is { Length: > 0 } sql
+                    ? $"({sql})" : throw new FormatException("Дополнительное условие недоступно."),
                 ColumnFilter leaf
                     => BuildLeaf(leaf, parameters, knownColumns, columnNameMap, ref counter),
                 ValueFilter vf

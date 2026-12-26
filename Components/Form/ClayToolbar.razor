@@ -3,7 +3,7 @@
 
 <div class="clay-form-toolbar @_opt.Class">
     <MudToolBar Dense="@_opt.Dense" Class="clay-form-toolbar-bar">
-        @ChildContent
+        @Commands
         @if (_presence is not null)
         {
             <span class="clay-presence-toolbar">
@@ -14,6 +14,9 @@
 </div>
 
 @code {
+    /// <summary>Содержимое команд перед индикатором присутствия.</summary>
+    protected virtual RenderFragment? Commands => ChildContent;
+
     private ClayToolbarOptions _opt = new();
     private ClayPresenceFormContext? _presence;
 
@@ -41,7 +44,7 @@
     private void PresenceChanged() => _ = InvokeAsync(StateHasChanged);
 
     /// <inheritdoc />
-    public void Dispose()
+    public virtual void Dispose()
     {
         if (_presence is not null)
             _presence.Changed -= PresenceChanged;

@@ -1,0 +1,136 @@
+@inherits ClayToolbar
+@using MudBlazor.Extensions
+@using MudBlazor.Extensions.Options
+@inject IDialogService Dialogs
+
+@{ base.BuildRenderTree(__builder); }
+
+@code {
+    /// <inheritdoc/>
+    protected override RenderFragment Commands => @<text>
+        @BeforeOk
+        <ClayToolbarButton Options="Ok" Disabled="@(!CanSave)" OnClick="@(()=>Execute(Command.Ok))" />
+        @BeforeApply
+        <ClayToolbarButton Options="Apply" Disabled="@(!CanSave)" OnClick="@(()=>Execute(Command.Apply))" />
+        @BeforeRefresh
+        <ClayToolbarButton Options="Refresh" OnClick="@(()=>Execute(Command.Refresh))" />
+        @BeforeCancel
+        <ClayToolbarButton Options="Cancel" OnClick="@(()=>Execute(Command.Cancel))" />
+        @AfterCancel
+    </text>;
+
+    /// <summary>Дополнения перед OK, включая меню операций.</summary>
+    [Parameter] public RenderFragment? BeforeOk { get; set; }
+    /// <summary>Дополнения перед применением.</summary>
+    [Parameter] public RenderFragment? BeforeApply { get; set; }
+    /// <summary>Дополнения перед обновлением.</summary>
+    [Parameter] public RenderFragment? BeforeRefresh { get; set; }
+    /// <summary>Дополнения перед отменой.</summary>
+    [Parameter] public RenderFragment? BeforeCancel { get; set; }
+    /// <summary>Дополнения после отмены.</summary>
+    [Parameter] public RenderFragment? AfterCancel { get; set; }
+
+    /// <summary>Есть пользовательские изменения относительно принятого снимка.</summary>
+    [Parameter, EditorRequired] public bool Modified { get; set; }
+    /// <summary>Запись запрещена состоянием редактора.</summary>
+    [Parameter] public bool SaveBlocked { get; set; }
+    /// <summary>Сброс невозможен, например при неизвестном результате записи.</summary>
+    [Parameter] public bool ResetBlocked { get; set; }
+    /// <summary>Новая сущность без постоянного ключа.</summary>
+    [Parameter] public bool IsNew { get; set; }
+    /// <summary>Сохранить, принять ключ и снимок. Вернуть true только для актуального успеха.</summary>
+    [Parameter, EditorRequired] public Func<Task<bool>> SaveAsync { get; set; } = null!;
+    /// <summary>Завершить подтверждённое сохранение с закрытием и возвратом результата.</summary>
+    [Parameter, EditorRequired] public EventCallback OnSavedClose { get; set; }
+    /// <summary>Закрыть без передачи результата сохранения.</summary>
+    [Parameter, EditorRequired] public EventCallback OnDiscardClose { get; set; }
+    /// <summary>Полностью перечитать редактор или восстановить начальные значения новой записи.</summary>
+    [Parameter, EditorRequired] public EventCallback OnReload { get; set; }
+    /// <summary>Обновить уведомления без замены локального ввода.</summary>
+    [Parameter, EditorRequired] public EventCallback OnRefreshNotifications { get; set; }
+    /// <summary>Состояние ввода с учётом непринятых значений и версии черновика.</summary>
+    [Parameter, EditorRequired] public Func<Task<ClayEditorState?>> ReadStateAsync { get; set; } = null!;
+
+    private static readonly ClayToolbarButtonOptions Ok = new() { Text="OK", Icon=Icons.Material.Filled.Check, Title="Сохранить и закрыть", Color=Color.Primary, Variant=Variant.Filled };
+    private static readonly ClayToolbarButtonOptions Apply = new() { Text="Применить", Icon=Icons.Material.Filled.Save, Title="Сохранить без закрытия" };
+    private static readonly ClayToolbarButtonOptions Refresh = new() { Text="Обновить", Icon=Icons.Material.Filled.Refresh, Title="Обновить" };
+    private static readonly ClayToolbarButtonOptions Cancel = new() { Text="Отмена", Icon=Icons.Material.Filled.Close, Title="Закрыть форму" };
+
+    private enum Command { Ok, Apply, Refresh, Cancel }
+    private bool _busy, _disposed;
+    private Command? _pending;
+    private IDialogReference? _dialog;
+    private bool CanSave => Modified && !SaveBlocked && !_busy && !_disposed;
+
+    private async Task Execute(Command command)
+    {
+        if (_disposed) return;
+        if (_busy)
+        {
+            if (_dialog==null && command is Command.Refresh or Command.Cancel) _pending=command;
+            return;
+        }
+        if (command is Command.Ok or Command.Apply && !CanSave) return;
+        _busy=true;
+        try
+        {
+            do
+            {
+                _pending=null;
+                if (command is Command.Ok or Command.Apply)
+                {
+                    var saved=await SaveAsync();
+                    if (_disposed) return;
+                    if (saved && command==Command.Ok)
+                    {
+                        await OnSavedClose.InvokeAsync();
+                        return;
+                    }
+                    if (saved) await OnReload.InvokeAsync();
+                }
+                else if (await ReadStateAsync() is {} state && !_disposed)
+                {
+                    if (command==Command.Refresh)
+                    {
+                        if (state.Modified || ResetBlocked) await OnRefreshNotifications.InvokeAsync();
+                        else await OnReload.InvokeAsync();
+                    }
+                    else await CancelAsync(state);
+                }
+                if (_pending is not {} next) return;
+                command=next;
+            } while (!_disposed);
+        }
+        finally { _busy=false; _pending=null; }
+    }
+
+    private async Task CancelAsync(ClayEditorState state)
+    {
+        if (!state.Modified)
+        {
+            await OnDiscardClose.InvokeAsync();
+            return;
+        }
+        var parameters=new DialogParameters { [nameof(ClayEditorCancelDialog.AllowReset)]=!ResetBlocked };
+        if (IsNew) parameters[nameof(ClayEditorCancelDialog.ResetText)]="Вернуть исходные значения";
+        _dialog=await Dialogs.ShowExAsync<ClayEditorCancelDialog>("Отмена изменений",parameters,
+            new DialogOptionsEx { CloseButton=true,CloseOnEscapeKey=true,MaxWidth=MaxWidth.Small,DragMode=MudDialogDragMode.Simple });
+        try
+        {
+            if (_disposed) { _dialog.Close(); return; }
+            if (await _dialog.Result is not { Canceled:false,Data:ClayEditorCancelChoice choice } ||
+                choice==ClayEditorCancelChoice.Continue || _disposed || await ReadStateAsync()!=state || _disposed) return;
+            if (choice==ClayEditorCancelChoice.ResetAndStay && !ResetBlocked) await OnReload.InvokeAsync();
+            else if (choice==ClayEditorCancelChoice.CloseWithoutSaving) await OnDiscardClose.InvokeAsync();
+        }
+        finally { _dialog=null; }
+    }
+
+    /// <inheritdoc/>
+    public override void Dispose()
+    {
+        _disposed=true;
+        _dialog?.Close();
+        base.Dispose();
+    }
+}

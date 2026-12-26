@@ -26,6 +26,9 @@ public partial class ClayFilterDialog : ComponentBase
     /// Корневой узел дерева фильтра. Диалог работает с глубокой копией,
     /// не изменяя оригинал до подтверждения.
     /// </summary>
+    /// <summary>Доступные дополнительные условия или null для обычного редактора.</summary>
+    [Parameter] public IReadOnlyList<ClayNamedCondition>? Conditions { get; set; }
+
     [Parameter, EditorRequired]
     public ClayFilterGroupNode Root { get; set; } = null!;
 

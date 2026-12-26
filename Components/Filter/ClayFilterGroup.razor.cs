@@ -13,6 +13,9 @@ public partial class ClayFilterGroup : ComponentBase
     // ── Параметры ──────────────────────────────────────────────────────────────
 
     /// <summary>Редактируемый узел-группа.</summary>
+    /// <summary>Доступные дополнительные условия или null для обычного редактора.</summary>
+    [Parameter] public IReadOnlyList<ClayNamedCondition>? Conditions { get; set; }
+
     [Parameter, EditorRequired]
     public ClayFilterGroupNode Node { get; set; } = null!;
 

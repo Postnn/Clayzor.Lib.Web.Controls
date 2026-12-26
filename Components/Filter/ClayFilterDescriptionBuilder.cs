@@ -158,6 +158,8 @@ public static class ClayFilterDescriptionBuilder
                 CollectSegments(nested, getDisplayName, getColumnMeta, result);
             else if (node is ValueFilter vf)
                 AddValueFilterSegments(vf, getDisplayName, getColumnMeta, result);
+            else if (node is ClayNamedCondition condition)
+                result.Add(new FilterSegment { Text = condition.Label, Source = ClayFilterSource.CompositeDialog });
         }
     }
 
@@ -217,6 +219,8 @@ public static class ClayFilterDescriptionBuilder
                 part = BuildGroupText(nested, getDisplayName, getColumnMeta, isRoot: false);
             else if (node is ValueFilter vf)
                 part = DescribeValueFilter(vf, getDisplayName, getColumnMeta);
+            else if (node is ClayNamedCondition condition)
+                part = condition.Label;
             else
                 continue;
 
@@ -312,6 +316,9 @@ public static class ClayFilterDescriptionBuilder
                     break;
                 case ClayFilterGroupNode group:
                     count += CountActiveLeaves(group);
+                    break;
+                case ClayNamedCondition:
+                    count++;
                     break;
                 case ValueFilter vf:
                     if (vf.HasValue) count++;

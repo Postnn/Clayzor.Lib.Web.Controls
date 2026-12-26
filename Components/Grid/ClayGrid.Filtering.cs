@@ -266,6 +266,8 @@ public partial class ClayGrid<TEntity> where TEntity : class
 
         var parameters = new DialogParameters<ClayFilterDialog>
         {
+            { x => x.Conditions, string.IsNullOrWhiteSpace(ConditionType) ? null :
+                Conditions.Where(x => x.Kind == ConditionType).ToArray() },
             { x => x.Root,         seedRoot ?? _filterRoot },
             { x => x.Columns,      (IReadOnlyList<ClayFilterColumnInfo>)filterableCols },
             { x => x.LookupOptions, _opt.FilterLookupOptions },

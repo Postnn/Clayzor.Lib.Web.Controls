@@ -110,6 +110,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
     /// <summary>Видимость поля поиска: в статике всегда, в динамике — при непустом наборе.</summary>
     private bool _searchVisible => !_opt.Dynamic || _quickSearchEffective.Count > 0;
 
+
     // ── Parameters ───────────────────────────────────────────────────────────────
     [CascadingParameter] private ClayFormBusyScope? FormBusyScope { get; set; }
 
@@ -199,10 +200,26 @@ public partial class ClayGrid<TEntity> where TEntity : class
         => _opt.SelectVisible && (!_opt.Dynamic || !string.IsNullOrWhiteSpace(_dynamicDef?.IdColumn));
 
     // ── Lifecycle ────────────────────────────────────────────────────────────────
+    /// <summary>Тип записей НастройкиУсловия. Без типа редактор остаётся обычным.</summary>
+    [Parameter] public string? ConditionType { get; set; }
+
+    /// <summary>Условия, доступные текущему сотруднику.</summary>
+    [Parameter] public IReadOnlyList<Filter.ClayNamedCondition> Conditions { get; set; } = [];
+
+    /// <summary>Восстановление условий, сортировки и группировки при повторном создании статической таблицы.</summary>
+    [Parameter] public ClayDataQuery? InitialQuery { get; set; }
+
     /// <inheritdoc/>
     protected override void OnInitialized()
     {
         _opt = ResolveOptions();
+        if (!_opt.Dynamic && InitialQuery is { } query)
+        {
+            if (query.CompositeFilter != null) _filterRoot = (Filter.ClayFilterGroupNode)query.CompositeFilter.Clone();
+            _sortState = [..query.SortColumns];
+            _groupColumns = [..query.GroupColumns];
+            _trayExpanded = _groupColumns.Count > 0;
+        }
         _pageSize = _opt.PageSize;
         _searchText = _opt.InitialSearchText;
         _filterTrayExpanded = _opt.FilterTrayExpandedByDefault;
