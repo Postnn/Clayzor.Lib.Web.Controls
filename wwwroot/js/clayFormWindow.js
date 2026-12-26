@@ -143,10 +143,15 @@ window.clayDialogResult = {
             form.appendChild(input);
         }
         if (key && new URL(callback).origin === window.location.origin) {
-            const response = await fetch(callback, {
-                method: "POST", body: new URLSearchParams(new FormData(form)), credentials: "same-origin"
-            });
-            if (!response.ok || response.redirected) return false;
+            try {
+                const response = await fetch(callback, {
+                    method: "POST", body: new URLSearchParams(new FormData(form)), credentials: "same-origin",
+                    headers: { "X-Clay-Confirm": "1" }
+                });
+                if (!response.ok || response.redirected) return false;
+            } catch {
+                return false;
+            }
             if (owner && !owner.closed) owner.focus();
             window.close();
             return true;

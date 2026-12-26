@@ -23,6 +23,45 @@ public sealed class ClayDialogRegistry(TimeProvider clock)
     private sealed record Registration(string Owner, string Control, string? Grid, DateTimeOffset Expires,
         Func<ClayDialogMessage, Task> Receive);
     private readonly ConcurrentDictionary<string, Registration> _requests = new();
+    private sealed record Receipt(string Owner, string Digest, DateTimeOffset Expires)
+    {
+        internal readonly TaskCompletionSource<bool> Ack = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+    private readonly ConcurrentDictionary<string, Receipt> _receipts = new();
+
+    /// <summary>Повтор того же POST возвращает подтверждение без второго вызова получателя.</summary>
+    public async Task<bool> DeliverConfirmedAsync(string owner, string key, ClayDialogMessage message)
+    {
+        if (message.Kind is not ("select" or "focus")) return await DeliverAsync(owner,key,message);
+        var now = clock.GetUtcNow();
+        if (!_receipts.TryGetValue(key,out var receipt))
+        {
+            if (!_requests.TryGetValue(key,out var request) || request.Expires <= now ||
+                request.Control != message.Control || !string.Equals(request.Owner,owner,StringComparison.OrdinalIgnoreCase))
+                return false;
+            var candidate = new Receipt(owner,Digest(message),request.Expires);
+            receipt = _receipts.GetOrAdd(key,candidate);
+            if (ReferenceEquals(receipt,candidate))
+            {
+                try
+                {
+                    var accepted = await DeliverAsync(owner,key,message);
+                    receipt.Ack.TrySetResult(accepted);
+                    return accepted;
+                }
+                catch
+                {
+                    receipt.Ack.TrySetResult(false);
+                    throw;
+                }
+            }
+        }
+        return receipt.Expires > now && string.Equals(receipt.Owner,owner,StringComparison.OrdinalIgnoreCase) &&
+            receipt.Digest == Digest(message) && await receipt.Ack.Task;
+
+        static string Digest(ClayDialogMessage item) =>
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(item)));
+    }
 
     /// <summary>Регистрирует адрес из доверенного контекста родительского компонента.</summary>
     public string Register(string owner, string control, string? grid, Func<ClayDialogMessage, Task> receive)
@@ -30,6 +69,8 @@ public sealed class ClayDialogRegistry(TimeProvider clock)
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         ArgumentException.ThrowIfNullOrWhiteSpace(control);
         var now = clock.GetUtcNow();
+        foreach (var pair in _receipts)
+            if (pair.Value.Expires <= now) _receipts.TryRemove(pair.Key,out _);
         foreach (var pair in _requests)
             if (pair.Value.Expires <= now) _requests.TryRemove(pair.Key, out _);
         var key = Guid.NewGuid().ToString("N");
@@ -226,7 +267,10 @@ public static class ClayDialogResult
             message = new("select", control, value, label, Read("multiReturn") == "2" ||
                 string.Equals(Read("multiReturn"), "true", StringComparison.OrdinalIgnoreCase));
         }
-        if (!await registry.DeliverAsync(owner, key, message)) return Missing();
+        var accepted = HttpMethods.IsPost(request.Method) && request.Headers["X-Clay-Confirm"] == "1"
+            ? await registry.DeliverConfirmedAsync(owner, key, message)
+            : await registry.DeliverAsync(owner, key, message);
+        if (!accepted) return Missing();
         if (message.Kind == "error") logger.LogWarning("Клиент сообщил об ошибке в окне V4.");
         return Results.Text("OK");
     }
