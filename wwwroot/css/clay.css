@@ -2985,6 +2985,35 @@ body {
     list-style: none;
 }
 
+/* Главные меню приложений. Правая группа не перекрывает команды узкого окна. */
+.clay-navigation-menu--application .clay-navigation-menu__roots {
+    flex-wrap: wrap;
+}
+
+.clay-navigation-menu--application .clay-navigation-menu__actions {
+    position: static;
+    flex-wrap: wrap;
+    max-width: 100%;
+    gap: var(--clay-form-row-gap);
+}
+
+.clay-navigation-menu--application .clay-navigation-menu__root {
+    max-width: 100%;
+}
+
+.clay-navigation-menu--application .clay-navigation-menu__root-button > .clay-navigation-menu__icon:empty {
+    display: none;
+}
+
+.clay-navigation-menu--application .clay-navigation-menu__root-button > .clay-navigation-menu__arrow {
+    transform: rotate(90deg);
+}
+
+.clay-navigation-menu--application .clay-navigation-menu__link .clay-navigation-menu__text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .clay-navigation-menu__root {
     position: relative;
     display: flex;
