@@ -24,6 +24,9 @@ public sealed class ClayNavigationMenuItem
     /// <summary>Признак выбранного пункта.</summary>
     public bool IsActive { get; init; }
 
+    /// <summary>Состояние переключателя. Для обычной команды оставьте null.</summary>
+    public bool? IsChecked { get; init; }
+
     /// <summary>Добавляет разделитель перед пунктом.</summary>
     public bool SeparatorBefore { get; init; }
 

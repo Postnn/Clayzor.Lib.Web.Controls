@@ -1,6 +1,6 @@
 @namespace Clayzor.Lib.Web.Controls.Components.Navigation
 
-<nav id="@RootId" class="clay-navigation-menu" aria-label="@Options.AriaLabel" data-clay-navigation-menu>
+<nav id="@RootId" class="clay-navigation-menu @(ShowFormActions ? "clay-navigation-menu--application" : null)" aria-label="@Options.AriaLabel" data-clay-navigation-menu>
     <ul class="clay-navigation-menu__roots" role="menubar">
         @for (var index = 0; index < Items.Count; index++)
         {
@@ -42,11 +42,24 @@
                 }
             </li>
         }
-        @if (AdditionalContent is not null)
+        @if (AdditionalContent is not null || ShowFormActions)
         {
-            <li class="clay-navigation-menu__actions">@AdditionalContent</li>
+            <li class="clay-navigation-menu__actions">
+                @AdditionalContent
+                @if (ShowFormActions)
+                {
+                    @if (Form is null && LayoutActions is not null)
+                    {
+                        @LayoutActions
+                    }
+                    else
+                    {
+                        <Clayzor.Lib.Web.Controls.Components.Form.ClayFormActions Form="Form" />
+                    }
+                }
+            </li>
         }
-        @if (ThemeState is not null)
+        @if (!ShowFormActions && ThemeState is not null)
         {
             <li class="clay-navigation-menu__actions inventory-theme-toggle"><Clayzor.Lib.Web.Controls.Themes.ClayThemeSelector /></li>
         }

@@ -5,7 +5,11 @@
     <span class="clay-navigation-menu__active-dot is-active" aria-hidden="true"></span>
 }
 <span class="clay-navigation-menu__icon" aria-hidden="true">
-    @if (!string.IsNullOrWhiteSpace(Item.IconUrl))
+    @if (Item.IsChecked == true)
+    {
+        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+    }
+    else if (!string.IsNullOrWhiteSpace(Item.IconUrl))
     {
         <img src="@Item.IconUrl" alt="" loading="lazy" />
     }

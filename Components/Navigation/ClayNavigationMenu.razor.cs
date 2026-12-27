@@ -1,3 +1,4 @@
+using Clayzor.Lib.Web.Controls.Components.Form;
 using Clayzor.Lib.Web.Controls.Themes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -21,6 +22,14 @@ public partial class ClayNavigationMenu : IAsyncDisposable
 
     /// <summary>Дополнительные действия внутри корневой полосы меню, выровненные вправо.</summary>
     [Parameter] public RenderFragment? AdditionalContent { get; set; }
+
+    /// <summary>Выводить общую группу темы, плотности и справки в главном меню приложения.</summary>
+    [Parameter] public bool ShowFormActions { get; set; }
+
+    /// <summary>Справка приложения, если оформление не предоставлено текущим макетом.</summary>
+    [Parameter] public ClayFormHelp? Form { get; set; }
+
+    [CascadingParameter(Name = "EntityFormActions")] private RenderFragment? LayoutActions { get; set; }
 
     /// <summary>Состояние темы, предоставленное layout приложения.</summary>
     [CascadingParameter] private ClayThemeState? ThemeState { get; set; }
@@ -88,7 +97,8 @@ public partial class ClayNavigationMenu : IAsyncDisposable
     internal async Task ActivateAsync(ClayNavigationMenuItem item)
     {
         if (item.Disabled) return;
-        _openPaths.Clear();
+        // Панель должна исчезнуть до ожидания ответа дочернего окна.
+        await CloseAllAsync();
         if (item.OnActivate is not null)
             await item.OnActivate();
         await InvokeAsync(StateHasChanged);

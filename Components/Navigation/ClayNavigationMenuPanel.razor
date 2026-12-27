@@ -28,7 +28,8 @@
                 }
                 else if (child.OnActivate is not null)
                 {
-                    <button id="@Menu.ItemId(childPath)" type="button" role="menuitem"
+                    <button id="@Menu.ItemId(childPath)" type="button" role="@(child.IsChecked.HasValue ? "menuitemcheckbox" : "menuitem")"
+                            aria-checked="@(child.IsChecked.HasValue ? child.IsChecked.Value ? "true" : "false" : null)"
                             class="clay-navigation-menu__link" disabled="@child.Disabled" title="@(child.Title ?? child.Text)"
                             @onclick="() => Menu.ActivateAsync(child)">
                         <ClayNavigationMenuItemContent Item="child" />
