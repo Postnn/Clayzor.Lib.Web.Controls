@@ -1,16 +1,21 @@
 <MudDialog Class="clay-editor-cancel-dialog" DefaultFocus="DefaultFocus.FirstChild">
     <TitleContent>@Title</TitleContent>
     <DialogContent>
+        <Clayzor.Lib.Web.Controls.Components.ClayErrorBar InDialog="true" />
         <MudText>@Message</MudText>
     </DialogContent>
     <DialogActions>
         <div class="clay-editor-scope-contents" @onkeydown="HandleKey">
-            <ClayToolbarButton Options="ContinueOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.Continue))" />
-            <ClayToolbarButton Options="CloseOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.CloseWithoutSaving))" />
-            @if (AllowReset)
-            {
-                <ClayToolbarButton Options="ResetOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.ResetAndStay))" />
-            }
+            <ClayDialogActions OnConfirm="@(() => Choose(ClayEditorCancelChoice.Continue))"
+                               ConfirmText="@ContinueText" ConfirmIcon="@Icons.Material.Filled.Edit">
+                <Secondary>
+                    <ClayToolbarButton Options="CloseOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.CloseWithoutSaving))" />
+                    @if (AllowReset)
+                    {
+                        <ClayToolbarButton Options="ResetOptions" OnClick="@(() => Choose(ClayEditorCancelChoice.ResetAndStay))" />
+                    }
+                </Secondary>
+            </ClayDialogActions>
         </div>
     </DialogActions>
 </MudDialog>
@@ -41,15 +46,11 @@
     /// <summary>Может ли вызывающая форма выполнить сброс и остаться открытой.</summary>
     [Parameter] public bool AllowReset { get; set; } = true;
 
-    private ClayToolbarButtonOptions ContinueOptions => new()
-    {
-        Text = ContinueText, Variant = Variant.Filled, Color = Color.Primary,
-    };
     private ClayToolbarButtonOptions CloseOptions => new()
     {
-        Text = CloseText, Color = Color.Error,
+        Text = CloseText, Icon = Icons.Material.Filled.Close, Color = Color.Error,
     };
-    private ClayToolbarButtonOptions ResetOptions => new() { Text = ResetText };
+    private ClayToolbarButtonOptions ResetOptions => new() { Text = ResetText, Icon = Icons.Material.Filled.RestartAlt };
 
     /// <inheritdoc />
     protected override Task OnInitializedAsync() => Dialog is { } dialog

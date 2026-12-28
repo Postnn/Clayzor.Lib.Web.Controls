@@ -1,9 +1,9 @@
 @using Clayzor.Lib.Web.Controls
 @implements IDisposable
 
-@inject ClayErrorService ErrorService
+@inject IServiceProvider Services
 
-@if (ErrorService.HasError && !ErrorService.PresentedInline && (!ErrorService.IsCurrentErrorConnectivity || ErrorService.HasOperationContext))
+@if (ErrorService is { HasError: true } && ReferenceEquals(ErrorService.ActiveDialog, InDialog ? this : null) && !ErrorService.PresentedInline && (!ErrorService.IsCurrentErrorConnectivity || ErrorService.HasOperationContext))
 {
     <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="clay-error-bar mb-4">
         <div class="clay-error-bar__header">
@@ -74,8 +74,16 @@
 }
 
 @code {
+    /// <summary>Показывать общую ошибку в текущем модальном окне.</summary>
+    [Parameter] public bool InDialog { get; set; }
+    private ClayErrorService? ErrorService { get; set; }
+
+    /// <inheritdoc />
     protected override void OnInitialized()
     {
+        ErrorService = Services.GetService(typeof(ClayErrorService)) as ClayErrorService;
+        if (ErrorService == null) return;
+        if (InDialog) ErrorService.RegisterDialog(this);
         ErrorService.OnChanged += OnErrorChanged;
     }
 
@@ -83,17 +91,20 @@
 
     private void ToggleDetails()
     {
+        if (ErrorService == null) return;
         ErrorService.ShowDebug = !ErrorService.ShowDebug;
         StateHasChanged();
     }
 
     private void Close()
     {
-        ErrorService.Clear();
+        ErrorService?.Clear();
     }
 
     public void Dispose()
     {
+        if (ErrorService == null) return;
         ErrorService.OnChanged -= OnErrorChanged;
+        if (InDialog) ErrorService.UnregisterDialog(this);
     }
 }

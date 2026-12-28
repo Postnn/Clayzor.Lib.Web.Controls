@@ -1,3 +1,4 @@
+@using Clayzor.Lib.Web.Controls.Components.Form
 @using Clayzor.Lib.Web.Controls.Components
 @implements IDisposable
 @inject IServiceProvider Services
@@ -12,6 +13,7 @@
         </MudText>
     </TitleContent>
     <DialogContent>
+        <Clayzor.Lib.Web.Controls.Components.ClayErrorBar InDialog="true" />
         <div class="clay-vf-dialog" style="display:flex;flex-direction:column;gap:6px;min-width:300px">
 
             @* ── Индикатор загрузки ────────────────────────────── *@
@@ -24,11 +26,7 @@
             }
             else if (_result is null)
             {
-                <MudAlert Severity="Severity.Error">
-                    <div>Не удалось загрузить значения.</div>
-                    <MudButton OnClick="LoadAsync" Size="Size.Small">Повторить</MudButton>
-                    <ClayInlineErrorDetails Text="@_readErrorDetails" />
-                </MudAlert>
+                <ClayToolbarButton Options="_retryRead" OnClick="LoadAsync" />
             }
             else
             {
@@ -129,16 +127,8 @@
         </div>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Variant="Variant.Text" Size="Size.Small">Отмена</MudButton>
-        @if (!_loading && _result is not null && !_result.Capped && HasValues && ExistingConditionFilter is null)
-        {
-            <MudButton Color="Color.Primary"
-                       Variant="Variant.Filled"
-                       Size="Size.Small"
-                       OnClick="Apply">
-                Применить
-            </MudButton>
-        }
+        <ClayDialogActions OnConfirm="Apply" OnCancel="Cancel"
+                           ShowConfirm="@(!_loading && _result is not null && !_result.Capped && HasValues && ExistingConditionFilter is null)" />
     </DialogActions>
 </MudDialog>
 
@@ -201,7 +191,8 @@
 
     private bool _loading;
     private bool _disposed;
-    private string? _readErrorDetails;
+    private readonly ClayToolbarButtonOptions _retryRead = new() { Text = "Повторить", Icon = Icons.Material.Filled.Refresh };
+    private Exception? _readError;
     private bool HasValues => _result is { } result && (result.Values.Count != 0 || result.HasBlanks);
     private DistinctValuesResult? _result;
     private ColumnTypes.ColumnTypeDescriptor _descriptor = null!;
@@ -233,20 +224,23 @@
     {
         if (_disposed || _loading) return;
         _loading = true;
-        _readErrorDetails = null;
+        var errors = Services.GetService(typeof(ClayErrorService)) as ClayErrorService;
         _result = null;
         try
         {
             var result = LoadValues is { } load ? await load() : new DistinctValuesResult();
             if (_disposed) return;
             _result = result;
+            if (_readError != null) errors?.ClearIfCurrent(_readError);
+            _readError = null;
         }
         catch (Exception exception) when (exception is Microsoft.Data.SqlClient.SqlException or InvalidOperationException or TimeoutException or OperationCanceledException)
         {
             if (!_disposed)
             {
-                var errors = Services.GetService(typeof(ClayErrorService)) as ClayErrorService ?? new ClayErrorService();
-                _readErrorDetails = errors.PresentInline(exception);
+                _readError = exception;
+                if (!ClayErrorService.IsSqlFailure(exception))
+                    errors?.ReportOperationFailure("Не удалось загрузить значения.", exception);
             }
             return;
         }

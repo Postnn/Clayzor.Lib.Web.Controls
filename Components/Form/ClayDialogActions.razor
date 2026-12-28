@@ -1,0 +1,76 @@
+@namespace Clayzor.Lib.Web.Controls.Components.Form
+
+<div class="clay-dialog-actions d-flex flex-wrap align-center gap-2">
+    @if (Leading != null)
+    {
+        <div class="d-flex flex-wrap align-center gap-1">@Leading</div>
+    }
+    <div class="d-flex flex-wrap align-center justify-end gap-2 ms-auto @MainClass">
+        @if (OnConfirm.HasDelegate && ShowConfirm)
+        {
+            <ClayToolbarButton Options="_confirm" Disabled="ConfirmDisabled" OnClick="OnConfirm" />
+        }
+        @if (OnApply.HasDelegate)
+        {
+            <ClayToolbarButton Options="_apply" Disabled="ApplyDisabled" OnClick="OnApply" />
+        }
+        @if (OnRefresh.HasDelegate)
+        {
+            <ClayToolbarButton Options="_refresh" Disabled="RefreshDisabled" OnClick="OnRefresh" />
+        }
+        @Secondary
+        @if (OnCancel.HasDelegate)
+        {
+            <ClayToolbarButton Options="_cancel" Disabled="CancelDisabled" OnClick="OnCancel" />
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Дополнительный класс группы основных команд.</summary>
+    [Parameter] public string? MainClass { get; set; }
+    /// <summary>Удаление, сброс или дополнительные действия слева.</summary>
+    [Parameter] public RenderFragment? Leading { get; set; }
+    /// <summary>Альтернативный ответ перед отменой.</summary>
+    [Parameter] public RenderFragment? Secondary { get; set; }
+    /// <summary>Основное действие диалога.</summary>
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    /// <summary>Заголовок основного действия.</summary>
+    [Parameter] public string ConfirmText { get; set; } = "OK";
+    /// <summary>Значок основного действия.</summary>
+    [Parameter] public string ConfirmIcon { get; set; } = Icons.Material.Filled.Check;
+    /// <summary>Цвет подтверждения, включая предупреждение об удалении.</summary>
+    [Parameter] public Color ConfirmColor { get; set; } = Color.Primary;
+    /// <summary>Доступность команды в текущем режиме.</summary>
+    [Parameter] public bool ShowConfirm { get; set; } = true;
+    /// <summary>Блокировка подтверждения.</summary>
+    [Parameter] public bool ConfirmDisabled { get; set; }
+    /// <summary>Применить изменения без закрытия.</summary>
+    [Parameter] public EventCallback OnApply { get; set; }
+    /// <summary>Блокировка применения.</summary>
+    [Parameter] public bool ApplyDisabled { get; set; }
+    /// <summary>Обновить содержимое.</summary>
+    [Parameter] public EventCallback OnRefresh { get; set; }
+    /// <summary>Блокировка обновления.</summary>
+    [Parameter] public bool RefreshDisabled { get; set; }
+    /// <summary>Отмена или закрытие.</summary>
+    [Parameter] public EventCallback OnCancel { get; set; }
+    /// <summary>Подпись отмены или закрытия.</summary>
+    [Parameter] public string CancelText { get; set; } = "Отмена";
+    /// <summary>Блокировка отмены.</summary>
+    [Parameter] public bool CancelDisabled { get; set; }
+
+    private readonly ClayToolbarButtonOptions _confirm = new() { Variant = Variant.Filled };
+    private readonly ClayToolbarButtonOptions _apply = new() { Text = "Применить", Icon = Icons.Material.Filled.Save };
+    private readonly ClayToolbarButtonOptions _refresh = new() { Text = "Обновить", Icon = Icons.Material.Filled.Refresh };
+    private readonly ClayToolbarButtonOptions _cancel = new() { Icon = Icons.Material.Filled.Close };
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        _confirm.Text = ConfirmText;
+        _confirm.Color = ConfirmColor;
+        _confirm.Icon = ConfirmIcon;
+        _cancel.Text = CancelText;
+    }
+}

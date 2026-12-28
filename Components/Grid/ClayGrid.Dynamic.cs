@@ -1547,7 +1547,7 @@ public partial class ClayGrid<TEntity> where TEntity : class
         {
             { x => x.Title, "Переименовать" },
             { x => x.InitialValue, currentTitle },
-            { x => x.ActionButtonText, "Сохранить" }
+            { x => x.ActionButtonText, "OK" }
         };
         var options = new DialogOptionsEx { DragMode = MudDialogDragMode.Simple };
         var dialog = await DialogService.ShowExAsync<ClayShareDialog>("Переименовать", parameters, options);

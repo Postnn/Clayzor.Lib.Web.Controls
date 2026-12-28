@@ -1,3 +1,4 @@
+@using Clayzor.Lib.Web.Controls.Components.Form
 @namespace Clayzor.Lib.Web.Controls.Components.Grid
 @using MudBlazor
 @inject IJSRuntime JS
@@ -14,6 +15,7 @@
 
 <MudDialog ContentClass="clay-column-settings-content pa-0">
     <DialogContent>
+        <Clayzor.Lib.Web.Controls.Components.ClayErrorBar InDialog="true" />
         <div @ref="_container"
              class="@ListClass">
             @* ── Заголовок (та же 5-колоночная сетка) ────── *@
@@ -125,39 +127,31 @@
         </div>
     </DialogContent>
     <DialogActions>
-        <div class="clay-column-settings-actions">
-            <div class="clay-column-settings-actions__reset">
+        <ClayDialogActions OnConfirm="Apply" OnCancel="Cancel" MainClass="clay-column-settings-actions__main">
+            <Leading>
                 @if (ShowSorting)
                 {
-                    <MudTooltip Text="Сбросить сортировку" Placement="Placement.Top">
-                        <MudIconButton Icon="@Icons.Material.Filled.ClearAll" Size="Size.Small" OnClick="ResetSort" />
-                    </MudTooltip>
+                    <ClayToolbarButton Options="_resetSort" OnClick="ResetSort" />
                 }
                 @if (ShowGrouping)
                 {
-                    <MudTooltip Text="Сбросить группировку" Placement="Placement.Top">
-                        <MudIconButton Icon="@Icons.Material.Filled.LayersClear" Size="Size.Small" OnClick="ResetGroup" />
-                    </MudTooltip>
+                    <ClayToolbarButton Options="_resetGroup" OnClick="ResetGroup" />
                 }
                 @if (ShowQuickSearch)
                 {
-                    <MudTooltip Text="Сбросить быстрый поиск на значения по умолчанию" Placement="Placement.Top">
-                        <MudIconButton Icon="@Icons.Material.Filled.SearchOff" Size="Size.Small" OnClick="ResetQuickSearch" />
-                    </MudTooltip>
+                    <ClayToolbarButton Options="_resetSearch" OnClick="ResetQuickSearch" />
                 }
-                <MudTooltip Text="Восстановить порядок и видимость колонок по-умолчанию" Placement="Placement.Top">
-                    <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="ResetAll" />
-                </MudTooltip>
-            </div>
-            <div class="clay-column-settings-actions__main">
-                <MudButton OnClick="Cancel">Отмена</MudButton>
-                <MudButton Color="Color.Primary" OnClick="Apply">Применить</MudButton>
-            </div>
-        </div>
+                <ClayToolbarButton Options="_resetAll" OnClick="ResetAll" />
+            </Leading>
+        </ClayDialogActions>
     </DialogActions>
 </MudDialog>
 
 @code {
+    private readonly ClayToolbarButtonOptions _resetSort = new() { Text = "Сбросить сортировку", Icon = Icons.Material.Filled.ClearAll };
+    private readonly ClayToolbarButtonOptions _resetGroup = new() { Text = "Сбросить группировку", Icon = Icons.Material.Filled.LayersClear };
+    private readonly ClayToolbarButtonOptions _resetSearch = new() { Text = "Сбросить быстрый поиск", Title = "Сбросить быстрый поиск на значения по умолчанию", Icon = Icons.Material.Filled.SearchOff };
+    private readonly ClayToolbarButtonOptions _resetAll = new() { Text = "Восстановить колонки", Title = "Восстановить порядок и видимость колонок по умолчанию", Icon = Icons.Material.Filled.RestartAlt };
     /// <summary>Входной список колонок — не мутируется до нажатия «Применить».</summary>
     [Parameter] public List<ColumnSettingsItem> Items { get; set; } = [];
 

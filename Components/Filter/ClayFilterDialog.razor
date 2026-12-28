@@ -11,6 +11,7 @@
     </TitleContent>
 
     <DialogContent>
+        <Clayzor.Lib.Web.Controls.Components.ClayErrorBar InDialog="true" />
         @* Прямые дети .mud-dialog-content (без обёртки!), чтобы работал flex-скролл *@
 
         @if (!string.IsNullOrEmpty(_draftDescription))
@@ -34,13 +35,12 @@
     </DialogContent>
 
     <DialogActions>
-        <MudButton OnClick="@Reset" Variant="Variant.Text"
-                   StartIcon="@Icons.Material.Filled.ClearAll"
-                   Class="clay-text-normal">@ClayFilterStrings.Reset</MudButton>
-        <MudSpacer />
-        <MudButton OnClick="@Cancel" Variant="Variant.Text">@ClayFilterStrings.Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled"
-                   OnClick="@Apply" Disabled="@(!_fieldsValid)">@ClayFilterStrings.Apply</MudButton>
+        <ClayDialogActions OnConfirm="Apply" ConfirmDisabled="@(!_fieldsValid)"
+                           OnCancel="Cancel" CancelText="@ClayFilterStrings.Cancel">
+            <Leading>
+                <ClayToolbarButton Options="_reset" OnClick="Reset" />
+            </Leading>
+        </ClayDialogActions>
     </DialogActions>
 </MudDialog>
 
@@ -51,3 +51,7 @@
         overflow: hidden; display: flex; flex-direction: column; gap: 4px;
     }
 </style>
+
+@code {
+    private readonly ClayToolbarButtonOptions _reset = new() { Text = ClayFilterStrings.Reset, Icon = Icons.Material.Filled.ClearAll };
+}

@@ -4,6 +4,7 @@
 
 <MudDialog>
     <DialogContent>
+        <Clayzor.Lib.Web.Controls.Components.ClayErrorBar InDialog="true" />
         <div style="min-width: 340px">
             @if (!string.IsNullOrEmpty(Path))
             {
@@ -13,17 +14,15 @@
                 </div>
             }
             <ClayEditorFocusScope Label="@FieldLabel" Ready="true" AdvanceOnEnter="true">
-                <MudTextField T="string" @bind-Value="_value" Label="@FieldLabel"
+                <MudTextField T="string" @bind-Value="_value" @bind-Value:after="RecordInput" Label="@FieldLabel"
                               Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
             </ClayEditorFocusScope>
         </div>
     </DialogContent>
     <DialogActions>
-        <MudStack Row="true" Justify="Justify.FlexEnd" Style="flex-wrap:wrap">
-            <MudButton OnClick="Ok" Color="Color.Primary" Variant="Variant.Filled" Class="mx-1" Style="min-width:120px">ОК</MudButton>
-            <MudButton OnClick="Refresh" Variant="Variant.Outlined" Class="mx-1" Style="min-width:120px">Обновить</MudButton>
-            <MudButton OnClick="Cancel" Variant="Variant.Outlined" Class="mx-1" Style="min-width:120px">Отмена</MudButton>
-        </MudStack>
+        <ClayDialogActions OnConfirm="Ok" OnCancel="Cancel"
+                           OnRefresh="@(OnRefresh == null ? default : EventCallback.Factory.Create(this, Refresh))"
+                           RefreshDisabled="_refreshing" ConfirmDisabled="_refreshing" />
     </DialogActions>
 </MudDialog>
 
@@ -46,19 +45,30 @@
     [Parameter] public Func<Task<(string? Value, string? Path)>>? OnRefresh { get; set; }
 
     private string _value = "";
+    private bool _refreshing;
+    private long _inputVersion;
+    private void RecordInput() => _inputVersion++;
 
     protected override void OnInitialized() => _value = InitialValue ?? "";
 
-    private void Ok() => MudDialog?.Close(DialogResult.Ok(_value));
+    private void Ok()
+    {
+        if (!_refreshing) MudDialog?.Close(DialogResult.Ok(_value));
+    }
 
     private void Cancel() => MudDialog?.Cancel();
 
     private async Task Refresh()
     {
-        if (OnRefresh is null) return;
-        var (value, path) = await OnRefresh();
-        if (value is not null) _value = value;
-        Path = path;
-        StateHasChanged();
+        if (OnRefresh is null || _refreshing) return;
+        var before = _inputVersion;
+        _refreshing = true;
+        try
+        {
+            var (value, path) = await OnRefresh();
+            if (value is not null && _inputVersion == before) _value = value;
+            Path = path;
+        }
+        finally { _refreshing = false; }
     }
 }

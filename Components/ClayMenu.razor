@@ -1,5 +1,7 @@
 @namespace Clayzor.Lib.Web.Controls.Components
 @using Clayzor.Lib.Web.Controls.Components.Form
+@implements IDisposable
+@inject IDialogService Dialogs
 
 @*
     Обёртка MudMenu для выпадающих меню.
@@ -16,6 +18,7 @@
          TransformOrigin="@TransformOrigin"
          Dense="@Dense"
          Disabled="@Disabled"
+         OpenChanged="OpenChanged"
          @ref="_menu">
     <ActivatorContent Context="x">
         @{
@@ -91,6 +94,21 @@
 
     private MudMenu _menu = null!;
     private int _tipKey;
+    private bool _open;
+
+    private void OpenChanged(bool open)
+    {
+        if (_open == open) return;
+        _open = open;
+        if (open) Dialogs.DialogInstanceAddedAsync += CloseForDialog;
+        else Dialogs.DialogInstanceAddedAsync -= CloseForDialog;
+    }
+
+    private Task CloseForDialog(IDialogReference dialog) =>
+        _open ? InvokeAsync(() => _menu.CloseAllMenusAsync()) : Task.CompletedTask;
+
+    /// <inheritdoc />
+    public void Dispose() => OpenChanged(false);
 
     /// <summary>Программно закрывает меню. Используется перед открытием диалогов из пунктов меню.</summary>
     public async Task CloseAsync()

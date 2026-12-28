@@ -1,3 +1,5 @@
+@using Clayzor.Lib.Web.Controls.Components.Form
+@inject ClayErrorService Errors
 @typeparam TEntity where TEntity : class, new()
 
 <MudDialog>
@@ -8,6 +10,7 @@
         </MudText>
     </TitleContent>
     <DialogContent>
+        <Clayzor.Lib.Web.Controls.Components.ClayErrorBar InDialog="true" />
         <MudForm @ref="_form" @bind-IsValid="_isValid">
             <Clayzor.Lib.Web.Controls.Components.Form.ClayEditorFocusScope Label="@Title" Ready="@(!_saving && !_deleting)" FocusOnReady="false" PreserveLayout="true" AdvanceOnEnter="true">
                 @ChildContent
@@ -15,37 +18,25 @@
         </MudForm>
     </DialogContent>
     <DialogActions>
-        @if (OnDelete.HasDelegate && ShowDelete)
-        {
-            <MudButton Color="Color.Error"
-                       Variant="Variant.Outlined"
-                       Disabled="@_deleting"
-                       OnClick="Delete"
-                       StartIcon="@Icons.Material.Filled.Delete"
-                       Class="mr-auto">
-                @if (_deleting)
+        <ClayDialogActions OnConfirm="Save"
+                           ConfirmDisabled="@(!_isValid || _saving || _deleting)" OnCancel="Cancel" CancelDisabled="@(_saving || _deleting)">
+            <Leading>
+                @if (OnDelete.HasDelegate && ShowDelete)
                 {
-                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    <ClayToolbarButton Options="_deleteAction" Disabled="@(_saving || _deleting)" OnClick="Delete" />
                 }
-                Удалить
-            </MudButton>
-        }
-        <MudButton OnClick="Cancel">Отмена</MudButton>
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   Disabled="@(!_isValid || _saving || _deleting)"
-                   OnClick="Save">
-            @if (_saving)
-            {
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-            }
-            Сохранить
-        </MudButton>
-        @AdditionalActions
+                @if (_saving || _deleting)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                }
+                @AdditionalActions
+            </Leading>
+        </ClayDialogActions>
     </DialogActions>
 </MudDialog>
 
 @code {
+    private readonly ClayToolbarButtonOptions _deleteAction = new() { Text = "Удалить", Icon = Icons.Material.Filled.Delete, Color = Color.Error };
     private MudForm? _form;
     private bool _isValid;
     private bool _saving;
@@ -66,20 +57,25 @@
     [Parameter] public EventCallback<TEntity> OnDelete { get; set; }
     [Parameter] public bool ShowDelete { get; set; } = true;
 
-    private void Cancel() => MudDialog?.Cancel();
+    private void Cancel()
+    {
+        if (!_saving && !_deleting) MudDialog?.Cancel();
+    }
 
     private async Task Save()
     {
-        if (_form is not null)
-            await _form.ValidateAsync();
-        if (!_isValid) return;
-
+        if (_saving || _deleting) return;
         _saving = true;
         try
         {
+            if (_form is not null)
+                await _form.ValidateAsync();
+            if (!_isValid) return;
             await OnSave.InvokeAsync(Model);
             MudDialog?.Close(DialogResult.Ok(Model));
         }
+        catch (Microsoft.Data.SqlClient.SqlException) { /* ClayErrorBar */ }
+        catch (Exception error) { Errors.ReportOperationFailure("Ошибка сохранения.", error); }
         finally
         {
             _saving = false;
@@ -88,6 +84,7 @@
 
     private async Task Delete()
     {
+        if (_saving || _deleting || !ShowDelete || !OnDelete.HasDelegate) return;
         _deleting = true;
         try
         {

@@ -12,6 +12,21 @@ namespace Clayzor.Lib.Web.Controls;
 /// </summary>
 public class ClayErrorService : ISqlErrorHandler
 {
+    // Область сервиса — один circuit. У вложенного окна свой экземпляр панели.
+    private readonly List<object> _dialogs = [];
+    internal object? ActiveDialog => _dialogs.LastOrDefault();
+
+    internal void RegisterDialog(object owner)
+    {
+        _dialogs.Add(owner);
+        if (HasError) OnChanged?.Invoke();
+    }
+
+    internal void UnregisterDialog(object owner)
+    {
+        if (_dialogs.Remove(owner) && HasError) OnChanged?.Invoke();
+    }
+
     private Exception? _exception;
     private List<string> _sensitiveValues = [];
 
@@ -74,7 +89,9 @@ public class ClayErrorService : ISqlErrorHandler
             else
                 AddSensitiveValue(value.ToString(), _sensitiveValues);
         }
-        var reason = GetSqlUserMessage(exception) ?? GetSqlReason(exception);
+        var reason = IsPermissionDenied(exception)
+            ? "Недостаточно прав для выполнения операции в базе данных."
+            : GetSqlUserMessage(exception) ?? GetSqlReason(exception);
         ErrorMessage = !string.IsNullOrWhiteSpace(reason) ? Redact(reason, _sensitiveValues) :
             DbManager.IsConnectivityError(exception) ? "Нет соединения с базой данных." : "Не удалось выполнить запрос к базе данных.";
         CommandLabels = ["Запрос"];
@@ -237,6 +254,21 @@ public class ClayErrorService : ISqlErrorHandler
         foreach (var secret in secrets.OrderByDescending(item => item.Length))
             value = value.Replace(secret, "***", StringComparison.Ordinal);
         return value;
+    }
+
+    /// <summary>Отказ SQL Server, в том числе после отката и RAISERROR на SQL Server 2008.</summary>
+    public static bool IsPermissionDenied(SqlException error) =>
+        error.Number is 229 or 230 || error.Number == 50000 &&
+        (error.Message.StartsWith("[SQL 229] ", StringComparison.Ordinal) ||
+         error.Message.StartsWith("[SQL 230] ", StringComparison.Ordinal));
+
+    /// <summary>Есть ли у панели диагностика именно этого отказа.</summary>
+    public bool IsCurrent(Exception error) => HasError && ReferenceEquals(error, _exception);
+
+    /// <summary>После успешного повтора закрывает только ошибку этой же операции.</summary>
+    public void ClearIfCurrent(Exception error)
+    {
+        if (ReferenceEquals(error, _exception)) Clear();
     }
 
     /// <summary>Скрывает баннер ошибки.</summary>

@@ -1755,6 +1755,22 @@ body {
     margin-left: auto;
 }
 
+/* Только новый ряд команд диалога. Длинные ответы переносятся целиком с иконкой. */
+.clay-dialog-actions { inline-size: 100%; }
+.clay-dialog-actions > div,
+.clay-dialog-actions .mud-tooltip-root {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
+.clay-dialog-actions .clay-form-toolbar-button {
+    height: auto;
+    min-height: var(--clay-control-height);
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .clay-editor-cancel-dialog .mud-dialog-actions {
     flex-wrap: wrap;
     gap: 6px;

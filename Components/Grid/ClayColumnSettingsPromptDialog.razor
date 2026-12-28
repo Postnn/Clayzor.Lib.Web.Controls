@@ -1,3 +1,4 @@
+@using Clayzor.Lib.Web.Controls.Components.Form
 @namespace Clayzor.Lib.Web.Controls.Components.Grid
 @using MudBlazor
 
@@ -10,18 +11,22 @@
 
 <MudDialog>
     <DialogContent>
+        <Clayzor.Lib.Web.Controls.Components.ClayErrorBar InDialog="true" />
         <MudText>
             Перед выполнением @ContextLabel выберите состав колонок:
         </MudText>
     </DialogContent>
     <DialogActions>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Customize" Style="white-space:nowrap">Выбрать колонки</MudButton>
-        <MudButton Color="Color.Primary" OnClick="AsIs" Style="white-space:nowrap">Как на странице</MudButton>
-        <MudButton OnClick="Cancel" Style="white-space:nowrap">Отмена</MudButton>
+        <ClayDialogActions OnConfirm="Customize" ConfirmText="Выбрать колонки" ConfirmIcon="@Icons.Material.Filled.ViewColumn" OnCancel="Cancel">
+            <Secondary>
+                <ClayToolbarButton Options="_asIs" OnClick="AsIs" />
+            </Secondary>
+        </ClayDialogActions>
     </DialogActions>
 </MudDialog>
 
 @code {
+    private readonly ClayToolbarButtonOptions _asIs = new() { Text = "Как на странице", Icon = Icons.Material.Filled.ViewList };
     /// <summary>Контекст операции — подставляется в текст вопроса.</summary>
     [Parameter] public string ContextLabel { get; set; } = "";
 
