@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
 using MudBlazor;
 using MudBlazor.Extensions;
-using MudBlazor.Extensions.Options;
 
 namespace Clayzor.Lib.Web.Controls.Components.Documents;
 
@@ -297,8 +296,7 @@ public partial class ClayDocumentEditor<TPage>
         try
         {
             _cancel=await Dialogs.ShowExAsync<ClayEditorCancelDialog>("Отмена изменений",parameters,
-            new DialogOptionsEx { CloseButton=true,CloseOnEscapeKey=true,BackdropClick=false,MaxWidth=MaxWidth.Small,
-                BackgroundClass="clay-editor-backdrop",DragMode=MudDialogDragMode.Simple });
+                ClayDocumentQuestions.Options(editorCancel:true));
             if (!Current(owner)) { _cancel.Close(); return ClayEditorCancelChoice.Continue; }
             if (await _cancel.Result is { Canceled:false,Data:ClayEditorCancelChoice chosen } && Current(owner) &&
                 state==await ReadStateAsync()) return chosen;

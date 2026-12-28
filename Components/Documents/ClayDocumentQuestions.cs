@@ -8,6 +8,16 @@ namespace Clayzor.Lib.Web.Controls.Components.Documents;
 /// <summary>Только визуальные решения. Подтверждение не выдаёт прав и не вызывает запись.</summary>
 public sealed class ClayDocumentQuestions(IDialogService dialogs,bool editing,Func<int,Task>? keyAccepted=null,Action<bool>? modal=null)
 {
+    /// <summary>Общие параметры диалогов документа. При отключённой анимации не оставлять
+    /// запоздалый проход MudEx по полям автофокуса после возврата в форму.</summary>
+    public static DialogOptionsEx Options(bool closeButton=true,bool editorCancel=false) => new()
+    {
+        DragMode=MudDialogDragMode.Simple,CloseOnEscapeKey=true,BackdropClick=false,
+        CloseButton=closeButton,FullWidth=!editorCancel,MaxWidth=MaxWidth.Small,
+        BackgroundClass=editorCancel ? "clay-editor-backdrop" : null,
+        Animations=[],AnimationDuration=TimeSpan.Zero,AnimateClose=false
+    };
+
     /// <summary>Переход на постоянный ключ после подтверждённой записи, до независимых запросов.</summary>
     public Func<int,Task>? KeyAccepted { get; }=keyAccepted;
 
@@ -20,7 +30,7 @@ public sealed class ClayDocumentQuestions(IDialogService dialogs,bool editing,Fu
             var dialog=await dialogs.ShowExAsync<ConfirmDialog>(title,new DialogParameters
             {
                 [nameof(ConfirmDialog.Title)]=title,[nameof(ConfirmDialog.Message)]=text
-            },new DialogOptionsEx { DragMode=MudDialogDragMode.Simple,CloseOnEscapeKey=true,BackdropClick=false });
+            },Options(closeButton:false));
             using var cancel=ct.Register(()=>dialog.Close(DialogResult.Cancel()));
             return await dialog.Result is { Canceled:false,Data:true } && !ct.IsCancellationRequested;
         }
@@ -42,8 +52,7 @@ public sealed class ClayDocumentQuestions(IDialogService dialogs,bool editing,Fu
         try
         {
             var dialog=await dialogs.ShowExAsync<ClayDocumentChoiceDialog>("Подтверждение",parameters,
-                new DialogOptionsEx { DragMode=MudDialogDragMode.Simple,CloseButton=true,CloseOnEscapeKey=true,
-                    BackdropClick=false,FullWidth=true,MaxWidth=MaxWidth.Small });
+                Options());
             using var cancel=ct.Register(()=>dialog.Close(DialogResult.Cancel()));
             return await dialog.Result is { Canceled:false,Data:int key } && !ct.IsCancellationRequested ? key : null;
         }
