@@ -53,6 +53,7 @@
 
     /// <inheritdoc />
     protected override Task OnInitializedAsync() => Dialog is { } dialog
+        && dialog.Options.BackgroundClass?.Contains("clay-editor-backdrop",StringComparison.Ordinal) != true
         ? dialog.SetOptionsAsync(dialog.Options with { CloseButton = false, BackdropClick = false, CloseOnEscapeKey = false })
         : Task.CompletedTask;
 

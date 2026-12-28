@@ -154,7 +154,7 @@
         var parameters=new DialogParameters { [nameof(ClayEditorCancelDialog.AllowReset)]=!ResetBlocked };
         if (IsNew) parameters[nameof(ClayEditorCancelDialog.ResetText)]="Вернуть исходные значения";
         _dialog=await Dialogs.ShowExAsync<ClayEditorCancelDialog>("Отмена изменений",parameters,
-            new DialogOptionsEx { CloseButton=true,CloseOnEscapeKey=true,MaxWidth=MaxWidth.Small,DragMode=MudDialogDragMode.Simple });
+            new DialogOptionsEx { CloseButton=true,CloseOnEscapeKey=true,BackdropClick=false,BackgroundClass="clay-editor-backdrop",MaxWidth=MaxWidth.Small,DragMode=MudDialogDragMode.Simple });
         try
         {
             if (_disposed) { _dialog.Close(); return; }

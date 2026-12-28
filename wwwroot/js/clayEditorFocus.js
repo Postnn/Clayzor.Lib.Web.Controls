@@ -566,3 +566,95 @@ export function readFocusedCalendarDay(calendarId) {
     const marker = Array.from(day.classList).find(name => name.startsWith(prefix));
     return marker?.slice(prefix.length) ?? null;
 }
+
+// При первом показе MudEx повторяет автофокус элементов страницы. Пока открыт
+// диалог, фон не должен принимать ни этот фокус, ни пользовательский ввод.
+if (typeof MutationObserver !== "undefined" && document.body?.querySelectorAll) {
+    const selector = ".mud-dialog:is(.clay-editor-cancel-dialog,:has(.clay-column-settings-content),:has(.clay-filter-dialog-content))";
+    const dialogActions = "button:not(:disabled),input:not(:disabled),textarea:not(:disabled),a[href],[tabindex='0']";
+    let current, frame, lastEditor;
+    const backgrounds = new Set();
+
+    function controls(dialog) {
+        return Array.from(dialog.querySelectorAll(dialogActions)).filter(el =>
+            visible(el) && el.tabIndex >= 0 && !el.classList.contains("mud-focus-trap-child"));
+    }
+
+    function keepOnScreen(dialog) {
+        const r = dialog.getBoundingClientRect();
+        const dx = Math.max(0, -r.left) - Math.max(0, r.right - innerWidth);
+        const dy = Math.max(0, -r.top) - Math.max(0, r.bottom - innerHeight);
+        if (dx) dialog.style.left = (dialog.offsetLeft + dx) + "px";
+        if (dy) dialog.style.top = (dialog.offsetTop + dy) + "px";
+    }
+
+    function syncDialog() {
+        frame = null;
+        const dialog = Array.from(document.querySelectorAll(selector)).filter(visible).at(-1);
+        if (dialog === current?.dialog) return;
+        const previous = current;
+        current = null;
+        if (!dialog) {
+            for (const root of backgrounds) root.inert = false;
+            backgrounds.clear();
+            const origin = previous?.origin;
+            // MudFocusTrap ещё может вернуть фокус на кнопку, которую ClayToolbarButton
+            // заменит после завершения OnClick. Учитываем эту замену при следующей отрисовке.
+            const interaction = interactionGeneration;
+            const restore = () => {
+                if (!origin || current || interactionGeneration !== interaction || !visible(origin) ||
+                    origin.matches(":disabled") || !isActiveScope(origin)) return;
+                const active = document.activeElement;
+                if (isNeutralFocus(active, origin) || active?.matches(".clay-form-toolbar-button"))
+                    origin.focus({preventScroll:true});
+            };
+            restore();
+            if (origin) requestAnimationFrame(restore);
+            return;
+        }
+        const origin = lastEditor?.isConnected ? lastEditor : document.activeElement;
+        current = {dialog, origin};
+        for (const root of document.querySelectorAll(".mud-layout")) {
+            if (root.inert || root.contains(dialog) || dialog.contains(root)) continue;
+            root.inert = true;
+            backgrounds.add(root);
+        }
+        keepOnScreen(dialog);
+        if (isActiveScope(dialog) && !dialog.contains(document.activeElement)) {
+            const first = controls(dialog).find(acceptsInitialText) ?? dialog.querySelector(".mud-dialog-actions button:not(:disabled)") ?? controls(dialog)[0];
+            first?.focus({preventScroll:true});
+        }
+    }
+
+    function scheduleDialog() {
+        if (!frame) frame = requestAnimationFrame(syncDialog);
+    }
+    document.addEventListener("focusin", event => {
+        if (!current && event.target.closest(".mud-layout") && event.target.matches(editorSelector))
+            lastEditor = event.target;
+    }, true);
+    document.addEventListener("keydown", event => {
+        const dialog = current?.dialog;
+        if (!dialog?.isConnected || event.key !== "Tab" || !dialog.contains(event.target) || !isActiveScope(dialog)) return;
+        const items = controls(dialog);
+        if (!items.length) return;
+        const index = items.indexOf(document.activeElement);
+        if (index < 0 || (event.shiftKey ? index === 0 : index === items.length - 1)) {
+            event.preventDefault();
+            items[event.shiftKey ? items.length - 1 : 0].focus();
+        }
+    }, true);
+    window.addEventListener("resize", () => {
+        if (current) requestAnimationFrame(() => { if (current?.dialog.isConnected) keepOnScreen(current.dialog); });
+    });
+    new MutationObserver(records => {
+        if (current && !current.dialog.isConnected) return scheduleDialog();
+        for (const record of records) {
+            if (record.type === "attributes" && record.target.matches(".mud-dialog")) return scheduleDialog();
+            for (const node of record.addedNodes)
+                if (node.nodeType === 1 && (node.matches(".mud-dialog-container,.mud-dialog") ||
+                    node.querySelector(".mud-dialog"))) return scheduleDialog();
+        }
+    }).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:["class"]});
+    scheduleDialog();
+}

@@ -470,6 +470,35 @@ body {
     transition: none !important;
 }
 
+/* Размер содержимого не должен зависеть от процента ширины прежнего окна MudEx. */
+.mud-dialog:is(.clay-editor-cancel-dialog, :has(.clay-column-settings-content), :has(.clay-filter-dialog-content)) {
+    width: min(var(--clay-dialog-width, 600px), 100dvw - 24px) !important;
+    max-width: calc(100dvw - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    box-sizing: border-box;
+}
+.mud-dialog:has(.clay-filter-dialog-content) {
+    --clay-dialog-width: 750px;
+}
+.mud-dialog:has(.clay-filter-dialog-content) .mud-dialog-actions {
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.mud-dialog:has(.clay-filter-dialog-content) .mud-dialog-actions > * {
+    margin-inline: 0;
+}
+.mud-dialog:is(.clay-editor-cancel-dialog, :has(.clay-column-settings-content), :has(.clay-filter-dialog-content)) .mud-dialog-content {
+    min-height: 0;
+    overflow-y: auto;
+}
+@media (max-width: 480px) {
+    .mud-dialog:has(.clay-filter-dialog-content) .mud-dialog-actions .mud-button {
+        min-width: 0;
+        padding-inline: 4px;
+    }
+    .mud-dialog:has(.clay-filter-dialog-content) .mud-dialog-actions .flex-grow-1 { display:none; }
+}
+
 /* ── Chips & Badges ── */
 .mud-chip.mud-chip-filled.mud-primary {
     background-color: var(--lh-navy) !important;
@@ -1528,7 +1557,7 @@ body {
     width: 16px;
     height: 16px;
     border-radius: var(--clay-radius);
-    background: var(--clay-white);
+    background: var(--mud-palette-surface);
     box-sizing: border-box;
     flex-shrink: 0;
 }
@@ -1536,7 +1565,7 @@ body {
     border: 2px solid var(--mud-palette-text-primary);
 }
 .clay-checkbox-box--unchecked {
-    border: 2px solid var(--mud-palette-text-disabled);
+    border: 2px solid var(--mud-palette-text-secondary);
 }
 .clay-checkbox-indeterminate {
     display: block;
