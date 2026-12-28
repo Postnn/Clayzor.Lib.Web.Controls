@@ -4,7 +4,7 @@
         <div class="mud-input-control">
             <div class="mud-input-control-input-container">
                 <div class="@($"mud-input mud-input-outlined mud-input-margin-dense {FieldClass}")">
-                    <textarea id="@_browserInputId" class="mud-input-root mud-input-root-outlined mud-input-root-margin-dense"
+                    <textarea id="@FieldId" class="mud-input-root mud-input-root-outlined mud-input-root-margin-dense"
                               rows="@_opt.Lines" maxlength="@(_opt.MaxLength > 0 ? _opt.MaxLength : (int?)null)"
                               placeholder="@_opt.Placeholder" disabled="@_opt.Disabled" readonly="@_opt.ReadOnly" required="@_opt.Required"
                               aria-label="@_opt.BrowserLabel" data-draft-key="@_opt.DraftKey">@Value</textarea>
@@ -16,7 +16,7 @@
     else
     {
         <MudTextField T="string"
-                      InputId="@_browserInputId"
+                      InputId="@FieldId"
                       Value="@Value"
                       ValueChanged="@ValueChanged"
                       Label=""
@@ -44,6 +44,11 @@
         ? $"clay-form-field clay-textarea clay-required-editable {_opt.Class}"
         : $"clay-form-field clay-textarea {_opt.Class}";
 
+    private string FieldId => InputId ?? _browserInputId;
+
+    /// <summary>Стабильный идентификатор поля для внешней подписи.</summary>
+    [Parameter] public string? InputId { get; set; }
+
     /// <summary>Текущее значение.</summary>
     [Parameter] public string? Value { get; set; }
 
@@ -60,6 +65,6 @@
         _fieldOptions.Label = _opt.Label;
         _fieldOptions.Required = _opt.Required;
         _fieldOptions.Placement = _opt.LabelPlacement;
-        _fieldOptions.For = _browserInputId;
+        _fieldOptions.For = FieldId;
     }
 }

@@ -62,7 +62,8 @@
     --clay-date-width: 9.5rem;
     --clay-time-width: 9.25rem;
     --clay-field-label-gap: 8px;
-    --clay-select-input-padding-x: 14px;
+    --clay-control-padding-x: 14px;
+    --clay-select-input-padding-x: var(--clay-control-padding-x);
     --clay-accent:      3px;        /* Gold underline accent */
     --clay-white:       #FFFFFF;
 }
@@ -372,13 +373,14 @@ body {
     --clay-form-toolbar-height: 28px;
     --clay-form-toolbar-margin: 4px;
     --clay-field-label-gap: 4px;
-    --clay-select-input-padding-x: 7px;
+    --clay-control-padding-x: 7px;
     --clay-date-width: 8.25rem;
     --clay-time-width: 8rem;
 }
 
-:root[data-density="extra-compact"] .clay-form-field :is(input, textarea).mud-input-root {
-    padding-inline: var(--clay-select-input-padding-x);
+/* Расстояние от внешнего края до текста. У Mud рамка отдельная, у ClaySelect входит в input. */
+.clay-form-field :is(input, textarea).mud-input-root:not(.mud-input-root-adorned-start, .mud-input-root-adorned-end) {
+    padding-inline: var(--clay-control-padding-x);
 }
 
 .clay-field--left .mud-input-control.clay-form-field {
@@ -2303,7 +2305,8 @@ body {
     flex: 1;
     min-width: 0;
     box-sizing: border-box;
-    padding: 0 var(--clay-select-input-padding-x);
+    --clay-input-border: 1px;
+    padding: 0 calc(var(--clay-control-padding-x) - var(--clay-input-border));
     color: var(--mud-palette-text-primary);
     background: var(--mud-palette-surface);
     border: 1px solid var(--mud-palette-lines-inputs);
@@ -2313,8 +2316,8 @@ body {
 }
 
 .clay-select-input:focus {
-    padding-inline: calc(var(--clay-select-input-padding-x) + 1px - var(--clay-focus-width, 2px));
-    border-width: var(--clay-focus-width, 2px);
+    --clay-input-border: var(--clay-focus-width, 2px);
+    border-width: var(--clay-input-border);
     border-color: var(--clay-field-focus, var(--clay-focus, var(--mud-palette-primary)));
     box-shadow: none;
 }

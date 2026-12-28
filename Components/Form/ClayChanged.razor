@@ -1,3 +1,9 @@
+@using Clayzor.Lib.DALC
+@using Clayzor.Lib.Entities.Inventory
+@using Microsoft.Extensions.Configuration
+@using Microsoft.Extensions.DependencyInjection
+@implements IDisposable
+@inject IServiceProvider Services
 @inject IJSRuntime JS
 
 <div class="clay-changed @_opt.Class">
@@ -36,7 +42,7 @@
     /// <summary>Настройки подписи и формата даты.</summary>
     [Parameter] public ClayChangedOptions? Options { get; set; }
 
-    private string DisplayName => !string.IsNullOrWhiteSpace(ChangedByName) ? ChangedByName : $"#{ChangedById}";
+    private string DisplayName => !string.IsNullOrWhiteSpace(ChangedByName) ? ChangedByName : _author ?? $"#{ChangedById}";
     private DateTime UtcChangedAt => DateTime.SpecifyKind(ChangedAt!.Value, DateTimeKind.Utc);
     private string DisplayChangedAt => _convertedUtc == ChangedAt && _localChangedAt is not null
         ? _localChangedAt.Value.ToString(_opt.DateTimeFormat)
@@ -44,6 +50,53 @@
 
     /// <inheritdoc />
     protected override void OnParametersSet() => _opt = Options ?? new ClayChangedOptions();
+
+    private string? _author;
+    private (int Id, DateTime At)? _lookup;
+    private CancellationTokenSource? _pending;
+
+    private DbManager? DirectoryDatabase()
+    {
+        if (Services.GetKeyedService<DbManager>("DS_user") is { } users) return users;
+        // Приложения Инвентаризации регистрируют DS_user как основное подключение.
+        var connection = Services.GetService<IConfiguration>()?.GetConnectionString("DS_user");
+        if (string.IsNullOrWhiteSpace(connection)) return null;
+        var db = Services.GetService<DbManager>();
+        return db?.ConnectionString == connection ? db : null;
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnParametersSetAsync()
+    {
+        (int Id, DateTime At)? key = ChangedById is > 0 && ChangedAt.HasValue && string.IsNullOrWhiteSpace(ChangedByName)
+            ? (ChangedById.Value, ChangedAt.Value) : null;
+        if (_lookup == key) return;
+        _lookup = key;
+        _author = null;
+        var old = _pending;
+        _pending = null;
+        old?.Cancel();
+        if (key is not { } current || DirectoryDatabase() is not { } users) return;
+        using var request = _pending = new CancellationTokenSource();
+        try
+        {
+            var names = await EmployeeSearchData.ReadNamesAsync(users, [current.Id], request.Token);
+            var name = names.FirstOrDefault(x => x.Id == current.Id)?.Name;
+            if (_pending == request && !string.IsNullOrWhiteSpace(name) && !name.Contains("??"))
+                _author = name;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Microsoft.Data.SqlClient.SqlException) { /* DbManager передаёт ошибку в ClayErrorBar. */ }
+        finally { if (_pending == request) _pending = null; }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        var pending = _pending;
+        _pending = null;
+        pending?.Cancel();
+    }
 
     /// <summary>Переводит UTC-время записи в часовой пояс браузера после интерактивного рендера.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)

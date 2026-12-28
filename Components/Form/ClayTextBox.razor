@@ -3,7 +3,9 @@
 
 <ClayField Options="_fieldOptions">
     <MudTextField T="string" @ref="_field"
-                  InputId="@_inputId"
+                  InputId="@FieldId"
+                  title="@Title"
+                  aria-required="@AriaRequired"
                   Value="@Value"
                   ValueChanged="@NotifyValueChangedAsync"
                   Label=""
@@ -41,6 +43,15 @@
         ? $"clay-form-field clay-required-editable {_opt.Class}"
         : $"clay-form-field {_opt.Class}";
 
+    private string FieldId => InputId ?? _inputId;
+
+    /// <summary>Стабильный идентификатор поля, если у формы есть внешняя подпись.</summary>
+    [Parameter] public string? InputId { get; set; }
+    /// <summary>Подсказка к значению.</summary>
+    [Parameter] public string? Title { get; set; }
+    /// <summary>Обязательность, проверяемая формой при взаимозависимых значениях.</summary>
+    [Parameter] public string? AriaRequired { get; set; }
+
     /// <summary>Текущее значение.</summary>
     [Parameter] public string? Value { get; set; }
 
@@ -57,7 +68,7 @@
         _fieldOptions.Label = _opt.Label;
         _fieldOptions.Required = _opt.Required;
         _fieldOptions.Placement = _opt.LabelPlacement;
-        _fieldOptions.For = _inputId;
+        _fieldOptions.For = FieldId;
     }
 
     /// <summary>Переводит фокус в поле ввода по явной команде владельца.</summary>
