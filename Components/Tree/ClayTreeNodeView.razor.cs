@@ -64,10 +64,10 @@ public partial class ClayTreeNodeView : ComponentBase, IDisposable
             await view.OnDragOverAsync(Node, e.ClientY, _rowRef);
     }
 
-    private async Task HandleDropAsync()
+    private async Task HandleDropAsync(Microsoft.AspNetCore.Components.Web.DragEventArgs e)
     {
         if (Tree is ClayTreeView view)
-            await view.OnDropAsync(Node);
+            await view.OnDropAsync(Node, e.ClientY, _rowRef);
     }
 
     /// <summary>Вызывается из JS IntersectionObserver при попадании сентинела во вьюпорт.</summary>

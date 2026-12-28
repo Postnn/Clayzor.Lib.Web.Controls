@@ -11,6 +11,10 @@
     </TitleContent>
     <DialogContent>
         <Clayzor.Lib.Web.Controls.Components.ClayErrorBar InDialog="true" />
+        @if (_uncertain)
+        {
+            <span role="status">Запись заблокирована до сверки результата. Закройте окно и обновите список.</span>
+        }
         <MudForm @ref="_form" @bind-IsValid="_isValid">
             <Clayzor.Lib.Web.Controls.Components.Form.ClayEditorFocusScope Label="@Title" Ready="@(!_saving && !_deleting)" FocusOnReady="false" PreserveLayout="true" AdvanceOnEnter="true">
                 @ChildContent
@@ -19,11 +23,11 @@
     </DialogContent>
     <DialogActions>
         <ClayDialogActions OnConfirm="Save"
-                           ConfirmDisabled="@(!_isValid || _saving || _deleting)" OnCancel="Cancel" CancelDisabled="@(_saving || _deleting)">
+                           ConfirmDisabled="@(!_isValid || _uncertain || _saving || _deleting)" OnCancel="Cancel" CancelDisabled="@(_saving || _deleting)">
             <Leading>
                 @if (OnDelete.HasDelegate && ShowDelete)
                 {
-                    <ClayToolbarButton Options="_deleteAction" Disabled="@(_saving || _deleting)" OnClick="Delete" />
+                    <ClayToolbarButton Options="_deleteAction" Disabled="@(_uncertain || _saving || _deleting)" OnClick="Delete" />
                 }
                 @if (_saving || _deleting)
                 {
@@ -40,6 +44,14 @@
     private MudForm? _form;
     private bool _isValid;
     private bool _saving;
+    private bool _uncertain;
+
+    private void Failed(Exception error)
+    {
+        _uncertain = error is not Microsoft.Data.SqlClient.SqlException sql || !ClayErrorService.IsPermissionDenied(sql);
+        if (!ClayErrorService.IsSqlFailure(error))
+            Errors.ReportOperationFailure("Результат операции неизвестен. Сверьте данные перед повтором.", error);
+    }
     private bool _deleting;
 
     [CascadingParameter]
@@ -64,18 +76,23 @@
 
     private async Task Save()
     {
-        if (_saving || _deleting) return;
+        if (_uncertain || _saving || _deleting) return;
+        var submitted = false;
         _saving = true;
         try
         {
             if (_form is not null)
                 await _form.ValidateAsync();
             if (!_isValid) return;
+            submitted = true;
             await OnSave.InvokeAsync(Model);
             MudDialog?.Close(DialogResult.Ok(Model));
         }
-        catch (Microsoft.Data.SqlClient.SqlException) { /* ClayErrorBar */ }
-        catch (Exception error) { Errors.ReportOperationFailure("Ошибка сохранения.", error); }
+        catch (Exception error)
+        {
+            if (submitted) Failed(error);
+            else Errors.ReportOperationFailure("Ошибка проверки полей.", error);
+        }
         finally
         {
             _saving = false;
@@ -84,12 +101,13 @@
 
     private async Task Delete()
     {
-        if (_saving || _deleting || !ShowDelete || !OnDelete.HasDelegate) return;
+        if (_uncertain || _saving || _deleting || !ShowDelete || !OnDelete.HasDelegate) return;
         _deleting = true;
         try
         {
             await OnDelete.InvokeAsync(Model);
         }
+        catch (Exception error) { Failed(error); }
         finally
         {
             _deleting = false;

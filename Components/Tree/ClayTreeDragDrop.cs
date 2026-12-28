@@ -20,16 +20,22 @@ public partial class ClayTreeView
     /// <summary>Допустим ли текущий дроп (для стиля индикатора).</summary>
     private bool _dropAllowed;
 
+    private long _dragRevision;
+
     internal bool IsDragging => _dragNode is not null;
 
     internal void OnDragStart(ClayTreeNode node)
     {
         if (!Options.EnableDragDrop) return;
+        _dragRevision++;
+        _dropZone = "on";
         _dragNode = node;
     }
 
     internal void OnDragEnd()
     {
+        if (_dragNode is null) return;
+        _dragRevision++;
         _dragNode = null;
         _dropTarget = null;
         _dropAllowed = false;
@@ -42,13 +48,17 @@ public partial class ClayTreeView
     /// </summary>
     internal async Task OnDragOverAsync(ClayTreeNode target, double clientY, Microsoft.AspNetCore.Components.ElementReference rowRef)
     {
-        if (_dragNode is null) return;
-
+        if (_dragNode is not { } source) return;
+        var revision = ++_dragRevision;
         try
         {
-            _dropZone   = await JS.InvokeAsync<string>("clayTreeDnd.zone", rowRef, clientY);
+            var zone = await JS.InvokeAsync<string>("clayTreeDnd.zone", rowRef, clientY);
+            if (revision != _dragRevision) return;
+            var allowed = await IsDropAllowedAsync(source, target, zone);
+            if (revision != _dragRevision) return;
+            _dropZone = zone;
             _dropTarget = target;
-            _dropAllowed = await IsDropAllowedAsync(_dragNode, target, _dropZone);
+            _dropAllowed = allowed;
             StateHasChanged();
         }
         catch (JSDisconnectedException) { /* circuit уже закрыт */ }
@@ -57,15 +67,24 @@ public partial class ClayTreeView
     }
 
     /// <summary>Выполняет дроп: reorder или reparent, с подтверждением и обновлением.</summary>
-    internal async Task OnDropAsync(ClayTreeNode target)
+    internal async Task OnDropAsync(ClayTreeNode target, double? clientY = null, ElementReference rowRef = default)
     {
         var dragged = _dragNode;
         var zone    = _dropZone;
         OnDragEnd();   // сбросить индикатор до диалогов
 
-        if (dragged is null || target is null) return;
+        if (dragged is null || target is null || !Options.EnableDragDrop) return;
+        // Последний dragover может ещё ожидать JS или относиться к другой строке.
+        var revision = _dragRevision;
+        if (clientY.HasValue)
+        {
+            try { zone = await JS.InvokeAsync<string>("clayTreeDnd.zone", rowRef, clientY.Value); }
+            catch (JSException) { return; }
+            catch (ObjectDisposedException) { return; }
+            if (revision != _dragRevision || zone is not ("on" or "before" or "after")) return;
+        }
         if (ReferenceEquals(dragged, target)) return;
-        if (!await IsDropAllowedAsync(dragged, target, zone)) return;
+        if (!await IsDropAllowedAsync(dragged, target, zone) || revision != _dragRevision) return;
 
         if (zone == "on")
         {
@@ -165,9 +184,10 @@ public partial class ClayTreeView
     {
         var draggedName = dragged.Text;
         var parentName  = newParent?.Text ?? "корень";
+        var revision = _dragRevision;
         var confirmed = await ConfirmAsync(
             $"Вы уверены, что хотите сделать {draggedName} дочерним по отношению к {parentName}?");
-        if (!confirmed) return;
+        if (!confirmed || revision != _dragRevision || !Options.EnableDragDrop) return;
 
         // Сохранить стабильные идентификаторы до любых reload.
         var oldParent  = dragged.Parent;
@@ -178,6 +198,7 @@ public partial class ClayTreeView
 
         await RunBusyAsync("Перемещение…", async () =>
         {
+            if (revision != _dragRevision || !Options.EnableDragDrop) return;
             try
             {
                 if (Options.ReparentNodeAsync is { } reparent)
@@ -207,17 +228,20 @@ public partial class ClayTreeView
         var siblings = dragged.Parent?.Children ?? _roots;
 
         // No-op: узел уже в требуемой позиции.
-        if (IsReorderNoOp(siblings, dragged, target, zone))
+        if (!siblings.Contains(dragged) || !siblings.Contains(target) || IsReorderNoOp(siblings, dragged, target, zone))
             return;
 
         var message = dragged.Parent is null
             ? "Вы уверены, что хотите изменить порядок в рамках корневого уровня?"
             : $"Вы уверены, что хотите изменить порядок в рамках одной группы {dragged.Parent.Text}?";
+        var revision = _dragRevision;
         var confirmed = await ConfirmAsync(message);
-        if (!confirmed) return;
+        if (!confirmed || revision != _dragRevision || !Options.EnableDragDrop) return;
 
         await RunBusyAsync("Перемещение…", async () =>
         {
+            if (revision != _dragRevision || !Options.EnableDragDrop) return;
+            if (!siblings.Contains(dragged) || !siblings.Contains(target)) return;
             long newL = ComputeNewLeft(siblings, dragged, target, zone);
 
             try
@@ -249,7 +273,8 @@ public partial class ClayTreeView
             if (ReferenceEquals(siblings[i], dragged)) draggedIdx = i;
             if (ReferenceEquals(siblings[i], target)) targetIdx = i;
         }
-        if (targetIdx < 0) targetIdx = 0;
+        if (draggedIdx < 0 || targetIdx < 0) throw new InvalidOperationException("Состав группы изменился.");
+        if (zone == "before" && draggedIdx > targetIdx) return target.Left ?? 0L;
 
         if (zone == "after" && draggedIdx > targetIdx)
         {
