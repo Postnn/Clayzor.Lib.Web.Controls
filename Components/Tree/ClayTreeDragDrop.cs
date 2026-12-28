@@ -88,7 +88,7 @@ public partial class ClayTreeView
 
         if (zone == "on")
         {
-            await DoReparentAsync(dragged, target);
+            await DoReparentAsync(dragged, target, target);
         }
         else
         {
@@ -103,7 +103,7 @@ public partial class ClayTreeView
             else if (!sameParent)
             {
                 // перенос в другой уровень = переподчинение родителю зоны дропа
-                await DoReparentAsync(dragged, dropParent);
+                await DoReparentAsync(dragged, dropParent, target);
             }
             // sameParent && ParentKey => no-op (порядок не хранится)
         }
@@ -180,8 +180,20 @@ public partial class ClayTreeView
 
     // ── Операции ───────────────────────────────────────────────────────────────
 
-    private async Task DoReparentAsync(ClayTreeNode dragged, ClayTreeNode? newParent)
+    // При повторном чтении у нового уровня могут быть те же ID и L.
+    // Проверяем всю цепочку экземпляров до текущих корней, включая родителя.
+    private bool Attached(ClayTreeNode node)
     {
+        for (var item = node; item != null; item = item.Parent)
+            if (!(item.Parent?.Children ?? _roots).Contains(item)) return false;
+        return true;
+    }
+
+    private async Task DoReparentAsync(ClayTreeNode dragged, ClayTreeNode? newParent, ClayTreeNode target)
+    {
+        var sourceParent = dragged.Parent;
+        var targetParent = target.Parent;
+        var options = Options;
         var draggedName = dragged.Text;
         var parentName  = newParent?.Text ?? "корень";
         var revision = _dragRevision;
@@ -198,7 +210,8 @@ public partial class ClayTreeView
 
         await RunBusyAsync("Перемещение…", async () =>
         {
-            if (revision != _dragRevision || !Options.EnableDragDrop) return;
+            if (revision != _dragRevision || !Options.EnableDragDrop || options != Options ||
+                dragged.Parent != sourceParent || target.Parent != targetParent || !Attached(dragged) || !Attached(target)) return;
             try
             {
                 if (Options.ReparentNodeAsync is { } reparent)
@@ -225,7 +238,11 @@ public partial class ClayTreeView
 
     private async Task DoReorderAsync(ClayTreeNode dragged, ClayTreeNode target, string zone)
     {
-        var siblings = dragged.Parent?.Children ?? _roots;
+        var parent = dragged.Parent;
+        var options = Options;
+        var siblings = parent?.Children ?? _roots;
+        if (!Attached(dragged) || !Attached(target) || parent?.LoadedAllChildren == false) return;
+        var original = siblings.ToArray();
 
         // No-op: узел уже в требуемой позиции.
         if (!siblings.Contains(dragged) || !siblings.Contains(target) || IsReorderNoOp(siblings, dragged, target, zone))
@@ -241,12 +258,18 @@ public partial class ClayTreeView
         await RunBusyAsync("Перемещение…", async () =>
         {
             if (revision != _dragRevision || !Options.EnableDragDrop) return;
-            if (!siblings.Contains(dragged) || !siblings.Contains(target)) return;
-            long newL = ComputeNewLeft(siblings, dragged, target, zone);
+            if (options != Options || dragged.Parent != parent || target.Parent != parent ||
+                !Attached(dragged) || !Attached(target) || !original.SequenceEqual(parent?.Children ?? _roots)) return;
+            long newL = ComputeNewLeft(original, dragged, target, zone);
 
             try
             {
-                if (Options.ReorderNodeAsync is { } reorder)
+                if (Options.ReorderRelativeAsync is { } relative)
+                {
+                    var anchors = original.Where(x => x.Left == newL).ToArray();
+                    if (anchors.Length != 1 || !await relative(dragged, target, anchors[0], zone == "after")) return;
+                }
+                else if (Options.ReorderNodeAsync is { } reorder)
                 {
                     if (!await reorder(dragged, newL)) return;
                 }

@@ -174,6 +174,9 @@ public sealed class ClayTreeOptions
     /// <summary>Прикладной reorder с вычисленным L. Возвращает true при подтверждённой записи.</summary>
     public Func<ClayTreeNode, long, Task<bool>>? ReorderNodeAsync { get; set; }
 
+    /// <summary>Перестановка с исходными узлами жеста, опорным соседом и признаком вставки после цели.</summary>
+    public Func<ClayTreeNode, ClayTreeNode, ClayTreeNode, bool, Task<bool>>? ReorderRelativeAsync { get; set; }
+
     /// <summary>Включает пункт «Редактировать» в контекстном меню узла. По умолчанию выключено.</summary>
     public bool EnableEdit { get; set; }
 

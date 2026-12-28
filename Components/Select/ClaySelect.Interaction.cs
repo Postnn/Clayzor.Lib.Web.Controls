@@ -133,6 +133,12 @@ public partial class ClaySelect<TItem, TValue>
 
         InvalidateSearchResults();
         var searchText = args.Value?.ToString() ?? string.Empty;
+        if (_options.KeepSelectionWhileSearching && _advancedRunning) InvalidatePendingOperations();
+        if (_options.KeepSelectionWhileSearching && Value is not null)
+        {
+            _text = searchText;
+            return;
+        }
         if (Value is not null && _options.Clearable)
         {
             if (!_hasEditBackup)
@@ -217,8 +223,18 @@ public partial class ClaySelect<TItem, TValue>
         _open = false;
         _activeIndex = -1;
         Touched = true;
+        if (_options.KeepSelectionWhileSearching && Value is not null && IsMutable && _options.Clearable &&
+            string.IsNullOrWhiteSpace(searchText))
+        {
+            await ClearAsync();
+            await BeginValidateAsync();
+            return;
+        }
         if (IsMutable && !HasReadError)
             await SearchAsync(searchText, true, false);
+        if (_options.KeepSelectionWhileSearching && Value is not null && !_open && !_advancedRunning &&
+            !HasReadError && !_disposed && resolveVersion == _resolveVersion && searchText == _text)
+            RestoreSelectedText();
         if (_hasEditBackup && Value is null && string.IsNullOrWhiteSpace(_text))
         {
             _hasEditBackup = false;

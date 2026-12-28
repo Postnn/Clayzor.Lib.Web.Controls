@@ -81,6 +81,9 @@ public sealed class ClaySelectOptions
     /// </summary>
     public bool AlwaysShowAdvancedSearch { get; set; }
 
+    /// <summary>Оставляет подтверждённый код при вводе фразы до выбора или явной очистки.</summary>
+    public bool KeepSelectionWhileSearching { get; set; }
+
     /// <summary>
     /// Дополнительные CSS-классы корневого контейнера.
     /// </summary>
