@@ -1,0 +1,82 @@
+@using Clayzor.Lib.Web.Controls.Assets
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@View.Title</title>
+    <link rel="stylesheet" href="@ClayAssetPath.Resolve(Configuration).Url("css/clayDocumentPrint.css")" />
+</head>
+<body>
+    <main>
+        <header>
+            @if (!Blank)
+            {
+                <ClayDocumentTitle DocumentId="View.Id" Text="@View.Title" Print="true" />
+            }
+            <img class="barcode" src="@_barcode" alt="@($"Код документа {View.Id}")" />
+        </header>
+        @if (ShowArchive)
+        {
+            <ClayDocumentSignatures Panel="View.Signs" Print="true" />
+        }
+        @ChildContent
+        @if (ShowArchive && View.Header.Description.Length>0)
+        {
+            <section class="description">
+                <h2>Описание документа в архиве</h2>
+                <p class="preserve">@View.Header.Description</p>
+            </section>
+        }
+        @Sections
+        @if (Messages.Count>0)
+        {
+            <section class="messages">
+                <h2>Сообщения</h2>
+                @foreach (var entry in Messages)
+                {
+                    <article>
+                        <div>
+                            <strong>@entry.Sender</strong>
+                            @if (entry.SentUtc.HasValue)
+                            {
+                                <time>@DateTime.SpecifyKind(entry.SentUtc.Value,DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm")</time>
+                            }
+                        </div>
+                        @if (entry.Recipients.Length>0)
+                        {
+                            <div>Получатели: @entry.Recipients</div>
+                        }
+                        <p class="preserve">@entry.Text</p>
+                    </article>
+                }
+            </section>
+        }
+    </main>
+</body>
+</html>
+
+@code {
+    /// <summary>Только принятая сервером электронная форма с постоянным ключом.</summary>
+    [Parameter,EditorRequired] public ClayDocumentView View { get; set; }=null!;
+    /// <summary>Печатное тело без редакторов или сценариев.</summary>
+    [Parameter,EditorRequired] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Статические таблицы в оговорённом порядке.</summary>
+    [Parameter] public RenderFragment? Sections { get; set; }
+    /// <summary>Ответ процедуры без дополнительного отбора.</summary>
+    [Parameter] public IReadOnlyList<ClayPrintedMessage> Messages { get; set; }=[];
+    /// <summary>Режим бланка вместо карточки.</summary>
+    [Parameter] public bool Blank { get; set; }
+    /// <summary>Включить архивное описание и историю подписей.</summary>
+    [Parameter] public bool ShowArchive { get; set; }=true;
+    private string? _barcode;
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (!View.Signs.HasForm || View.Id<=0) throw new InvalidOperationException("Для печати нужна электронная форма.");
+        _barcode="data:image/gif;base64,"+Convert.ToBase64String(DocumentBarcode.Gif(View.Id));
+    }
+}

@@ -1,0 +1,52 @@
+@inherits ClayEditorToolbar
+
+@{ base.BuildRenderTree(__builder); }
+
+@code {
+    /// <summary>Без явного разрешения типа команда удаления не выводится.</summary>
+    [Parameter] public ClayDocumentEditorOptions? DocumentOptions { get; set; }
+    /// <summary>Состояние дополнительных команд документа.</summary>
+    [Parameter,EditorRequired] public ClayDocumentView View { get; set; }=null!;
+    /// <summary>Прикладная команда. Стандартные команды остаются у ClayEditorToolbar.</summary>
+    [Parameter] public EventCallback<ClayDocumentAction> OnDocumentAction { get; set; }
+    /// <summary>Открытие печатного вида.</summary>
+    [Parameter] public EventCallback<bool> OnPrint { get; set; }
+    /// <summary>Дополнительные команды конкретного документа.</summary>
+    [Parameter] public RenderFragment? DocumentCommands { get; set; }
+
+    private readonly ClayToolbarButtonOptions _attach=new() { Text="Добавить электронную форму",Icon=Icons.Material.Filled.NoteAdd };
+    private readonly ClayToolbarButtonOptions _print=new() { Text="Печать",Icon=Icons.Material.Filled.Print };
+    private readonly ClayToolbarButtonOptions _delete=new() { Text="Удалить",Title="Удалить электронную форму",Icon=Icons.Material.Filled.Delete,Color=Color.Error };
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+        _delete.Title=View.CanDelete ? "Удалить электронную форму" :
+            View.Signs.Signed ? "Электронная форма подписана" :
+            "Недостаточно прав или не подтверждены последствия для карточки и изображений";
+    }
+
+    /// <inheritdoc/>
+    protected override RenderFragment Commands => @<text>
+        @base.Commands
+        @if (View.CanAttach)
+        {
+            <ClayToolbarButton Options="_attach" Disabled="@(View.Busy || View.Blocked)"
+                OnClick="@(() => OnDocumentAction.InvokeAsync(new ClayDocumentAction(ClayDocumentCommand.Attach)))" />
+        }
+        @if (View.Signs.HasForm)
+        {
+            <ClayMenu Icon="@Icons.Material.Filled.Print" ButtonOptions="_print" Disabled="@(View.Busy || View.Unknown)">
+                <MudMenuItem OnClick="@(() => OnPrint.InvokeAsync(false))">Печатная форма</MudMenuItem>
+                <MudMenuItem OnClick="@(() => OnPrint.InvokeAsync(true))">Печатная форма с сообщениями</MudMenuItem>
+            </ClayMenu>
+            @if (DocumentOptions?.ShowDelete==true)
+            {
+                <ClayToolbarButton Options="_delete" Disabled="@(!View.CanDelete || View.Modified || View.Busy || View.Blocked)"
+                    OnClick="@(() => OnDocumentAction.InvokeAsync(new ClayDocumentAction(ClayDocumentCommand.DeleteForm)))" />
+            }
+        }
+        @DocumentCommands
+    </text>;
+}

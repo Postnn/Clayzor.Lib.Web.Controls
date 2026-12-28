@@ -1,0 +1,112 @@
+using System.Collections.Immutable;
+using Clayzor.Lib.Web.Controls.Components.Form;
+using Clayzor.Lib.Web.Controls.Components.Presence;
+
+namespace Clayzor.Lib.Web.Controls.Components.Documents;
+
+/// <summary>Настройки самостоятельной веб-формы документа.</summary>
+public sealed class ClayDocumentEditorOptions
+{
+    /// <summary>Команду удаления включает явно только поддерживающая её форма.</summary>
+    public bool ShowDelete { get; set; }
+    /// <summary>Стабильный ключ формы для её собственных черновиков.</summary>
+    public string FormKey { get; set; } = "document";
+    /// <summary>Заголовок на время первичной загрузки.</summary>
+    public string Title { get; set; } = "Документ";
+    /// <summary>Разрешённые бизнес-формой поля для входного основания.</summary>
+    public IReadOnlyCollection<int> BasisFields { get; set; } = [];
+}
+
+/// <summary>Строка общего элемента отображения подписей без ссылки на хранилище.</summary>
+public sealed record ClaySignatureRow(int Id,int Actor,int EmployeeFor,DateTime AtUtc,string Text,string ActorName,
+    string ForName,bool Removable)
+{
+    /// <summary>Отображать обоих участников.</summary>
+    public bool IsDelegated => EmployeeFor!=Actor;
+}
+
+/// <summary>Готовое состояние панели. Доступность предоставляет владелец, а не компонент.</summary>
+public sealed record ClaySignaturePanel(ImmutableArray<ClaySignatureRow> History,bool CanSign,bool CanFinish,
+    bool Signed,bool Finished,bool HasForm,bool NoRepresentatives,bool Modified,bool Blocked);
+
+/// <summary>Строка выбора представляемого сотрудника.</summary>
+public sealed record ClaySigner(int Id,string Name);
+
+/// <summary>Доступный вариант для диалога похожих документов.</summary>
+public sealed record ClaySimilarCard(int Id,string Caption,bool CanAttach);
+
+/// <summary>Запрошенное действие самостоятельной формы.</summary>
+public enum ClayDocumentCommand
+{
+    /// <summary>Сохранить с закрытием.</summary>
+    Ok,
+    /// <summary>Применить.</summary>
+    Apply,
+    /// <summary>Добавить ЭФ.</summary>
+    Attach,
+    /// <summary>Подписать.</summary>
+    Sign,
+    /// <summary>Завершить.</summary>
+    Finish,
+    /// <summary>Снять подпись.</summary>
+    Revoke,
+    /// <summary>Удалить ЭФ.</summary>
+    DeleteForm,
+    /// <summary>Принять самостоятельное описание.</summary>
+    Description
+}
+
+/// <summary>Одно событие UI.</summary>
+public sealed record ClayDocumentAction(ClayDocumentCommand Command,int? SignatureId=null);
+
+/// <summary>Исход для интерфейса. Незавершённое продолжение не является успехом.</summary>
+public sealed record ClayDocumentResult(bool Completed,bool Changed,string? Message=null,Exception? Failure=null);
+
+/// <summary>Редактируемое представление шапки без информации о SQL-слотах и ролях.</summary>
+public sealed record ClayDocumentHeader(DateOnly Date,string Name,string Number,string Description,
+    bool ShowName,bool EditDate,bool EditNumber,bool CanGenerate,bool Generating,bool AllowWithout,bool Without);
+
+/// <summary>Состояние экрана и стандартных команд.</summary>
+public sealed record ClayDocumentView(int Type,int Id,int Employee,string Title,ClayDocumentHeader Header,
+    ClayDocumentHeader Original,ClaySignaturePanel Signs,ClayChangeInfo? Audit,long Revision,
+    bool Modified,bool Editable,bool Busy,bool Blocked,bool Unknown,bool Conflicted,bool ReadFailed,
+    bool CanAttach,bool CanDelete,bool IndependentChanges,bool EditDescription,string? DescriptionEdit,
+    bool Pending,string? Validation,bool SupportsAutomaticDescription=false,bool ManualDescription=false,string? FirstProblem=null);
+
+/// <summary>События из предметных фрагментов в общую оболочку.</summary>
+public sealed record ClayDocumentEvents(Func<Task> Changed,Func<Task> IndependentlySaved,Action<string?,Exception?> Error,
+    CancellationToken Lifetime,Clayzor.Lib.Web.Controls.Services.ClayDraftRegistration? Draft=null,string? PortalClass=null,Action<bool>? Modal=null);
+
+/// <summary>Контракт презентации для подключения нового экрана без ссылок на типы приложения.</summary>
+public interface IClayDocumentPage
+{
+    /// <summary>Состояние команд и полей, построенное владельцем.</summary>
+    ClayDocumentView View { get; }
+    /// <summary>Данные для подтверждения доступа к присутствию.</summary>
+    ClayPresenceTarget? Presence { get; }
+    /// <summary>Снимок пользовательского ввода. Не включает права, решения и историю.</summary>
+    string Draft { get; }
+    /// <summary>Применяет ранее сохранённый ввод после подтверждения доступа.</summary>
+    Task RestoreAsync(string draft,CancellationToken ct);
+    /// <summary>Принимает редактируемые поля заголовка.</summary>
+    Task HeaderAsync(ClayDocumentHeader header,CancellationToken ct);
+    /// <summary>Принять или снять признак незавершённого ввода по ключу поля.</summary>
+    void Raw(string path,string? text);
+    /// <summary>Возврат к описанию по данным формы.</summary>
+    void AutomaticDescription();
+    /// <summary>Сравнение с перечитанным состоянием в другом окне.</summary>
+    bool SameSource(IClayDocumentPage fresh);
+    /// <summary>Редактор самостоятельного описания. Null — отмена.</summary>
+    void Description(string? text);
+    /// <summary>Проверить поля без перезагрузки.</summary>
+    Task ValidateAsync(CancellationToken ct);
+    /// <summary>Команда и её независимый результат.</summary>
+    Task<ClayDocumentResult> ExecuteAsync(ClayDocumentAction action,ClayDocumentQuestions questions,CancellationToken ct);
+    /// <summary>Защищает локальный ввод при внешнем изменении.</summary>
+    void Conflict();
+    /// <summary>Блокирует повтор подтверждённой команды до успешного чтения.</summary>
+    void ReadFailed();
+}
+
+/// <summary>Печатная строка сообщения без активного содержимого.</summary>
+public sealed record ClayPrintedMessage(string Sender,string Recipients,string Text,DateTime? SentUtc);

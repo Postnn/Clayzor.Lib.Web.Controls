@@ -1,0 +1,31 @@
+/* Только статическая печатная версия документа. */
+@page { size: A4 portrait; margin: 16mm 18mm 18mm 20mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: black; background: white; font: 12pt/1.45 "Times New Roman", serif; }
+main { margin: 0 auto; max-width: 172mm; overflow-wrap: anywhere; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 6mm; break-inside: avoid; }
+h1 { margin: 0; font-size: 15pt; line-height: 1.25; }
+h2 { margin: 6mm 0 2mm; font-size: 13pt; break-after: avoid; }
+.barcode { width: auto; height: 12mm; max-width: 42%; margin-left: auto; }
+.clay-document-history { padding-left: 5mm; margin: 3mm 0; }
+.clay-document-history li { break-inside: avoid; }
+.clay-document-history li > * { margin-right: 1.5mm; }
+time { white-space: nowrap; }
+.recipient { width: 52%; margin: 9mm 0 10mm auto; break-inside: avoid; }
+.center { text-align: center; font-weight: bold; }
+p { margin: 2mm 0; orphans: 3; widows: 3; }
+.statement { margin: 5mm 0 14mm; text-indent: 10mm; }
+.signature { display: flex; flex-wrap: wrap; gap: 8mm; justify-content: space-between; break-inside: avoid; }
+.signature div { text-align: center; }
+.signature small { display: block; font-size: 9pt; }
+.approval { margin-top: 16mm; break-inside: avoid; }
+.preserve { white-space: pre-wrap; }
+.messages article { padding: 2mm 0; border-top: 1px solid; }
+.messages article > div { break-after: avoid; }
+.messages time { float: right; }
+@media screen { main { padding: 1.5rem 1rem; } }
+@media screen and (max-width: 36rem) {
+    .recipient { width: 75%; }
+    header { flex-wrap: wrap; }
+    .messages time { float: none; }
+}

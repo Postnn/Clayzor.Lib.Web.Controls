@@ -1,0 +1,76 @@
+@typeparam TRow where TRow:class
+
+<section class="clay-document-section" aria-label="@Title">
+    <MudText Typo="Typo.subtitle1" HtmlTag="h2">@Title</MudText>
+    @Tools
+    <ClayGrid TEntity="TRow" Options="_options" Items="@Ordered" TotalCount="Rows.Count" OnQueryChanged="Sort"
+              ColumnDefs="ColumnDefs" Columns="Columns" RowActions="@(ReadOnly?null:RowActions)"
+              OnAdd="@(ReadOnly?default:OnAdd)" OnRowActivate="@(ReadOnly?default:OnRowActivate)"
+              AddDisabled="AddDisabled" RowClass="RowClass" />
+    @Summary
+</section>
+
+@code {
+    /// <summary>Стабильный уникальный идентификатор сетки этой секции.</summary>
+    [Parameter,EditorRequired] public string Id { get; set; }="";
+    /// <summary>Заголовок над действиями.</summary>
+    [Parameter,EditorRequired] public string Title { get; set; }="";
+    /// <summary>Только проекция. Порядок в гриде не определяет порядок сохранения.</summary>
+    [Parameter,EditorRequired] public IReadOnlyCollection<TRow> Rows { get; set; }=[];
+    /// <summary>Статические определения колонок.</summary>
+    [Parameter] public RenderFragment? ColumnDefs { get; set; }
+    /// <summary>Колонки предметного типа.</summary>
+    [Parameter,EditorRequired] public RenderFragment? Columns { get; set; }
+    /// <summary>Команды конкретной строки.</summary>
+    [Parameter] public RenderFragment<TRow>? RowActions { get; set; }
+    /// <summary>Независимые действия над секцией.</summary>
+    [Parameter] public RenderFragment? Tools { get; set; }
+    /// <summary>Итоги или статусы.</summary>
+    [Parameter] public RenderFragment? Summary { get; set; }
+    /// <summary>Декларированные ключи локальной сортировки. В хранилище не отправляются.</summary>
+    [Parameter] public IReadOnlyDictionary<string,Func<TRow,IComparable?>>? OrderBy { get; set; }
+    /// <summary>Стиль состояния строки.</summary>
+    [Parameter] public Func<TRow,string?>? RowClass { get; set; }
+    /// <summary>Открытие неизменяемой по ключу строки.</summary>
+    [Parameter] public EventCallback<TRow> OnRowActivate { get; set; }
+    /// <summary>Добавление через штатную команду.</summary>
+    [Parameter] public EventCallback OnAdd { get; set; }
+    /// <summary>Временная блокировка добавления.</summary>
+    [Parameter] public bool AddDisabled { get; set; }
+    /// <summary>Без локальных операций.</summary>
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private readonly ClayGridOptions _options=new()
+    {
+        ShowToolbar=false,AutoHeight=true,ShowPagination=false,RegisterChildRefresh=false,
+        AllowColumnReorder=false,ShowColumnSettings=false,EnableValueFilter=false
+    };
+
+    private IReadOnlyList<SortColumn> _sort=[];
+    private void Sort(ClayDataQuery query) => _sort=query.SortColumns.ToArray();
+    private IEnumerable<TRow> Ordered
+    {
+        get
+        {
+            IOrderedEnumerable<TRow>? ordered=null;
+            foreach (var column in _sort)
+            {
+                if (OrderBy==null || !OrderBy.TryGetValue(column.Column,out var key)) continue;
+                ordered=ordered==null ? column.Desc ? Rows.OrderByDescending(key) : Rows.OrderBy(key) :
+                    column.Desc ? ordered.ThenByDescending(key) : ordered.ThenBy(key);
+            }
+            return ordered??Rows.AsEnumerable();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Id);
+        _options.Id=Id;
+        _options.Title=Title;
+        _options.AllowSorting=OrderBy!=null;
+        _options.PageSize=Math.Max(50,Rows.Count);
+        _options.ShowAddButton=OnAdd.HasDelegate && !ReadOnly;
+    }
+}

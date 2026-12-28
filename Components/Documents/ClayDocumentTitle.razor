@@ -1,0 +1,16 @@
+@if (!Print)
+{
+    <PageTitle>@Text</PageTitle>
+}
+<h1 class="clay-document-title" data-document-id="@(DocumentId>0 ? DocumentId : (int?)null)" title="@Text">@Text</h1>
+
+@code {
+    /// <summary>Одна и та же подготовленная строка для формы, вкладки и печати.</summary>
+    [Parameter,EditorRequired] public string Text { get; set; } = "";
+
+    /// <summary>Подтверждённый ключ карточки либо ноль для нового документа.</summary>
+    [Parameter,EditorRequired] public int DocumentId { get; set; }
+
+    /// <summary>У статической страницы собственный head.</summary>
+    [Parameter] public bool Print { get; set; }
+}

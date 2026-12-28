@@ -1,0 +1,83 @@
+@{
+    var view=Page.View;
+    var header=view.Header;
+    var original=view.Original;
+    _date.ReadOnly=!view.Editable || !header.EditDate;
+    _number.ReadOnly=!view.Editable || !header.EditNumber || header.Without || header.Generating;
+    _number.Placeholder=header.Generating ? "Автоматически" : header.Without ? "Без номера" : "";
+    _number.Required=!header.Generating && !header.Without;
+    _name.ReadOnly=!view.Editable;
+}
+<div class="clay-document-header">
+    <div data-clay-field="date" @oninput="DateInput">
+        <ClayFieldChange Changed="@(header.Date!=original.Date)" RawBaseline="@(original.Date.ToString(_date.DateFormat))">
+            <ClayDatePicker Options="_date" Value="@header.Date.ToDateTime(TimeOnly.MinValue)" ValueChanged="DateChanged" />
+        </ClayFieldChange>
+    </div>
+    <div data-clay-field="number">
+        <ClayFieldChange Changed="@(header.Number!=original.Number || header.Without!=original.Without || header.Generating!=original.Generating)"
+                         RawBaseline="@original.Number">
+            <ClayTextBox Options="_number" Value="@header.Number" ValueChanged="@((string? text)=>UpdateAsync(h=>h with { Number=text??"" }))" />
+        </ClayFieldChange>
+        @if (header.CanGenerate || header.AllowWithout)
+        {
+            <div class="d-flex flex-wrap gap-2">
+                @if (header.CanGenerate)
+                {
+                    <ClayCheckbox State="header.Generating" Disabled="@(!view.Editable)" Label="Присвоить автоматически"
+                                  StateChanged="@((bool? yes)=>NumberAsync(yes==true,false))" />
+                }
+                @if (header.AllowWithout)
+                {
+                    <ClayCheckbox State="header.Without" Disabled="@(!view.Editable)" Label="Без номера"
+                                  StateChanged="@((bool? yes)=>NumberAsync(false,yes==true))" />
+                }
+            </div>
+        }
+    </div>
+    @if (header.ShowName)
+    {
+        <div data-clay-field="name">
+            <ClayFieldChange Changed="@(header.Name!=original.Name)" RawBaseline="@original.Name">
+                <ClayTextBox Options="_name" Value="@header.Name" ValueChanged="@((string? text)=>UpdateAsync(h=>h with { Name=text??"" }))" />
+            </ClayFieldChange>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Открытый экземпляр. Значения и выставленные признаки не дают новых прав.</summary>
+    [Parameter,EditorRequired] public IClayDocumentPage Page { get; set; }=null!;
+    [CascadingParameter] private ClayDocumentEvents Events { get; set; }=null!;
+    private readonly ClayDatePickerOptions _date=new() { Label="Дата документа",Required=true,DraftKey="date",Clearable=false };
+    private readonly ClayTextBoxOptions _number=new() { Label="Номер документа",DraftKey="number",MaxLength=50 };
+    private readonly ClayTextBoxOptions _name=new() { Label="Название документа",DraftKey="name",MaxLength=100 };
+
+    private Task NumberAsync(bool auto,bool without) =>
+        UpdateAsync(h=>h with { Generating=auto,Without=without,Number="" });
+
+    private async Task DateInput(ChangeEventArgs args)
+    {
+        if (_date.ReadOnly || Events.Lifetime.IsCancellationRequested) return;
+        var text=args.Value?.ToString()??"";
+        Page.Raw("date",text==Page.View.Header.Date.ToString(_date.DateFormat) ? null : text);
+        await Events.Changed();
+    }
+
+    private async Task DateChanged(DateTime? date)
+    {
+        if (_date.ReadOnly || Events.Lifetime.IsCancellationRequested) return;
+        Page.Raw("date",date.HasValue ? null : "");
+        if (date.HasValue) await UpdateAsync(h=>h with { Date=DateOnly.FromDateTime(date.Value) });
+        else await Events.Changed();
+    }
+
+    private async Task UpdateAsync(Func<ClayDocumentHeader,ClayDocumentHeader> update)
+    {
+        var events=Events;
+        if (!Page.View.Editable || events.Lifetime.IsCancellationRequested) return;
+        try { await Page.HeaderAsync(update(Page.View.Header),events.Lifetime); }
+        catch (Exception ex) { events.Error("Не удалось изменить реквизиты документа.",ex); }
+        await events.Changed();
+    }
+}

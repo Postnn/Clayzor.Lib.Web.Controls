@@ -1,0 +1,61 @@
+<MudDialog Class="clay-dialog--narrow" DefaultFocus="DefaultFocus.LastChild">
+    <TitleContent>@(Representatives.Length>0 ? "Подпись электронной формы" : "Похожие документы")</TitleContent>
+    <DialogContent>
+        <ClayErrorBar InDialog="true" />
+        @if (Representatives.Length>0)
+        {
+            <ClayDropDownList TItem="ClaySigner" TValue="int?" Items="Representatives" Options="_for"
+                              Value="_id" ValueChanged="@((int? id)=>_id=id)" ValueSelector="@(x=>(int?)x.Id)" TextSelector="@(x=>x.Name)" />
+        }
+        else
+        {
+            <MudText>Проверьте найденные карточки. Добавление формы доступно только к разрешённой пустой карточке.</MudText>
+            @foreach (var candidate in Candidates)
+            {
+                <div @key="candidate.Id" class="d-flex align-center gap-2">
+                    <ClayCheckbox State="@(_id==candidate.Id)" Disabled="@(!candidate.CanAttach)"
+                                  StateChanged="@((bool? value)=>_id=value==true ? candidate.Id : null)"
+                                  Label="@($"#{candidate.Id} {candidate.Caption}")" />
+                </div>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <ClayDialogActions OnConfirm="Accept" ShowConfirm="@(Representatives.Length>0 || Candidates.Any(x=>x.CanAttach))"
+                           ConfirmText="@(Representatives.Length>0?"OK":"Добавить к выбранной карточке")"
+                           ConfirmDisabled="@(_id==null)" OnCancel="Cancel">
+            <Leading>
+                @if (Representatives.Length==0)
+                {
+                    <ClayToolbarButton Options="_new" OnClick="Separate" />
+                }
+            </Leading>
+        </ClayDialogActions>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; }=null!;
+    /// <summary>Полный набор допущенных кандидатов для подтверждения сходства.</summary>
+    [Parameter] public ImmutableArray<ClaySimilarCard> Candidates { get; set; }=[];
+    /// <summary>Возможные сотрудники «ЗА», отдельно от заместителей, заданных в документе.</summary>
+    [Parameter] public ImmutableArray<ClaySigner> Representatives { get; set; }=[];
+    /// <summary>Для сохранённой ЭФ подтверждается продолжение без переноса на другой ключ.</summary>
+    [Parameter] public bool Editing { get; set; }
+    private int? _id;
+    private readonly ClayDropDownListOptions _for=new() { Label="Подписать за сотрудника",Required=true };
+    private readonly ClayToolbarButtonOptions _new=new() { Text="Создать новый",Icon=Icons.Material.Filled.Add };
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        if (Representatives.Length==1) _id=Representatives[0].Id;
+        if (Editing) { _new.Text="Продолжить"; _new.Icon=Icons.Material.Filled.Check; }
+    }
+    private void Accept()
+    {
+        if (_id is int id && (Representatives.Any(x=>x.Id==id) || Candidates.Any(x=>x.Id==id && x.CanAttach)))
+            Dialog.Close(DialogResult.Ok(id));
+    }
+    private void Separate() => Dialog.Close(DialogResult.Ok(0));
+    private void Cancel() => Dialog.Cancel();
+}

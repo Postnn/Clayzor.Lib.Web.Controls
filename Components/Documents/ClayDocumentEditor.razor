@@ -1,0 +1,140 @@
+@typeparam TPage where TPage:class,IClayDocumentPage
+@using Microsoft.AspNetCore.Components.Routing
+@implements IAsyncDisposable
+
+@if (_page==null || _closed)
+{
+    <PageTitle>@Options.Title</PageTitle>
+}
+@if (_closed)
+{
+    <MudText>Работа с формой завершена. Вкладку можно закрыть.</MudText>
+}
+else
+{
+    <NavigationLock ConfirmExternalNavigation="@WarnOnLeave" OnBeforeInternalNavigation="BeforeNavigationAsync" />
+    var model=_page;
+    var state=model?.View;
+    <ClayEntityForm Loading="_loading" Changed="state?.Audit" Options="_form">
+        <Toolbar>
+            @if (state!=null && model!=null)
+            {
+                <ClayDocumentEditorToolbar View="state" DocumentOptions="Options" Revision="state.Revision"
+                    Modified="@(state.Modified || _lateInput)" IsNew="@(state.Id==0)"
+                    SaveBlocked="@(!_ready || _working || state.Busy || state.Blocked || state.CanAttach || !state.Editable && !state.Pending)"
+                    ResetBlocked="@state.Unknown" OnCommit="CommitAsync" OnReload="ReloadAsync"
+                    OnRefreshNotifications="RefreshAsync" OnEditorCancel="CancelAsync" ReadStateAsync="ReadStateAsync"
+                    OnDocumentAction="ExecuteAsync" OnPrint="PrintAsync"
+                    DocumentCommands="@(DocumentCommands?.Invoke(model))" />
+            }
+        </Toolbar>
+        <ChildContent>
+            @if (model!=null && state!=null)
+            {
+                <CascadingValue @key="model" Value="_events">
+                    <div class="clay-document" inert="@_modal" id="@_root" data-draft-scope="main" data-document-ready="@(_ready?"yes":"no")" @oninput="TrackInput">
+                        <ClayDocumentTitle DocumentId="state.Id" Text="@state.Title" />
+                        @if (state.Unknown)
+                        {
+                            <MudAlert Severity="Severity.Error">Исход операции неизвестен. Не повторяйте запись. Сохраните ввод до сверки.</MudAlert>
+                        }
+                        else if (state.Conflicted)
+                        {
+                            <MudAlert Severity="Severity.Warning">Документ изменился. Ваш ввод сохранён, перезапись заблокирована. Откройте свежие данные в другой вкладке или отмените свои изменения.</MudAlert>
+                        }
+                        else if (state.ReadFailed)
+                        {
+                            <MudAlert Severity="Severity.Warning">Запись подтверждена. Не удалось обновить форму. Повторите только чтение.</MudAlert>
+                        }
+                        @if (state.CanAttach)
+                        {
+                            <MudAlert Severity="Severity.Info">У карточки №@state.Id нет электронной формы. Заполните данные и выберите «Добавить электронную форму».</MudAlert>
+                        }
+                        else if (!state.Editable && !state.Signs.Signed && !state.Blocked)
+                        {
+                            <MudText>Документ открыт для просмотра.</MudText>
+                        }
+                        @if (state.IndependentChanges)
+                        {
+                            <MudText Typo="Typo.body2">Уже сохранённые связанные записи остаются в базе при отмене изменений формы.</MudText>
+                        }
+                        @if (state.Pending && state.Signs.HasForm)
+                        {
+                            <MudAlert Severity="Severity.Warning">Электронная форма №@state.Id сохранена. Проверьте незаписанные строки перед продолжением.</MudAlert>
+                        }
+                        @Feedback
+                        <ClayDocumentSignatures Panel="state.Signs" Busy="@(!_ready || _working || state.Busy)"
+                                                OnExecute="ExecuteAsync" OnEmployee="OnEmployee" />
+                        <ClayEditorFocusScope @ref="_focus" Label="@state.Title" Ready="_ready" Inert="@(!_ready || _closing || _cleanup)" AdvanceOnEnter="true">
+                            <ClayDocumentHeaderFields Page="model" />
+                            @Body(model)
+                            <div class="clay-document-description" data-clay-field="description">
+                                @{
+                                    var value=state.DescriptionEdit??state.Header.Description;
+                                    _description.ReadOnly=!state.Editable && state.DescriptionEdit==null || state.Blocked;
+                                }
+                                <ClayFieldChange Changed="@(value!=state.Original.Description)" RawBaseline="@state.Original.Description">
+                                    <ClayTextArea Value="@value" ValueChanged="@((string? text)=>DescribeAsync(model,text))" Options="_description" />
+                                </ClayFieldChange>
+                                <div class="d-flex flex-wrap gap-2 align-center">
+                                    @if (value.Length>500)
+                                    {
+                                        <MudText Color="Color.Error" role="alert">В описании @value.Length символов. Допускается не больше 500.</MudText>
+                                    }
+                                    @if (state.SupportsAutomaticDescription && state.Editable && state.ManualDescription)
+                                    {
+                                        <ClayToolbarButton Options="_auto" OnClick="AutomaticAsync" Disabled="@(_working || state.Busy)" />
+                                    }
+                                    @if (state.EditDescription && !state.Blocked)
+                                    {
+                                        @if (state.DescriptionEdit==null)
+                                        {
+                                            <ClayToolbarButton Options="_editDescription" OnClick="@(() => EditAsync(state.Header.Description))"
+                                                                Disabled="@(_working || state.Busy || state.Pending)" />
+                                        }
+                                        else
+                                        {
+                                            <ClayToolbarButton Options="_applyDescription" OnClick="@(() => ExecuteAsync(new(ClayDocumentCommand.Description)))"
+                                                Disabled="@(_working || state.Busy || value==state.Original.Description || value.Length>500)" />
+                                            <ClayToolbarButton Options="_cancelDescription" Disabled="@(_working || state.Busy)" OnClick="@(() => EditAsync(null))" />
+                                        }
+                                    }
+                                </div>
+                            </div>
+                            @Sections?.Invoke(model)
+                            @Related?.Invoke(model)
+                        </ClayEditorFocusScope>
+                    </div>
+                </CascadingValue>
+            }
+            else if (!_loading)
+            {
+                @Feedback
+                <ClayToolbarButton Options="_retry" OnClick="RetryAsync" />
+            }
+            @if (!_ready && !_register && !_loading && !_working && !_cleanup && _page!=null)
+            {
+                <ClayToolbarButton Options="_retry" OnClick="RetryAsync" />
+            }
+            @if (_cleanup)
+            {
+                <ClayToolbarButton Options="_cleanupButton" OnClick="RetryCleanupAsync" />
+            }
+        </ChildContent>
+        <Footer>
+            @if (model?.Presence is {} target)
+            {
+                <ClayPresencePanel Target="target" />
+            }
+        </Footer>
+    </ClayEntityForm>
+}
+
+@code {
+    private RenderFragment Feedback => @<text>
+        @if ((_message??_page?.View.Validation) is {} problem)
+        {
+            <MudAlert Severity="Severity.Warning" role="alert">@problem</MudAlert>
+        }
+    </text>;
+}

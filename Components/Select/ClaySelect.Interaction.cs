@@ -364,13 +364,20 @@ public partial class ClaySelect<TItem, TValue>
         finally
         {
             _advancedRunning = false;
-            if (completedSearch && acceptedVersion is { } confirmed && IsAcceptedSelection(confirmed, acceptedValue))
-                await CompleteSelectionAdvanceAsync(focusLease);
-            else if (!_disposed && (appliedLegacyResult || version == _resolveVersion))
+            try
             {
-                if (version == _resolveVersion)
-                    RestoreSelectedText();
-                await FocusAsync();
+                if (completedSearch && acceptedVersion is { } confirmed && IsAcceptedSelection(confirmed, acceptedValue))
+                    await CompleteSelectionAdvanceAsync(focusLease);
+                else if (!_disposed && (appliedLegacyResult || version == _resolveVersion))
+                {
+                    if (version == _resolveVersion)
+                        RestoreSelectedText();
+                    await FocusAsync();
+                }
+            }
+            catch (JSDisconnectedException)
+            {
+                // Возврат фокуса после закрытия окна владельца невозможен. Выбор повторно не применяем.
             }
         }
     }

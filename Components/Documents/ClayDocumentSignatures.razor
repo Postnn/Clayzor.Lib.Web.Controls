@@ -1,0 +1,93 @@
+<section class="clay-document-signatures" aria-label="Подписи электронной формы">
+    @if (!Print)
+    {
+        <div class="d-flex flex-wrap align-center gap-2">
+            @if (Panel.CanSign)
+            {
+                <ClayToolbarButton Options="_sign" Disabled="@Disabled" OnClick="@(() => ExecuteAsync(ClayDocumentCommand.Sign))" />
+            }
+            @if (Panel.CanFinish)
+            {
+                <ClayToolbarButton Options="_finish" Disabled="@Disabled" OnClick="@(() => ExecuteAsync(ClayDocumentCommand.Finish))" />
+            }
+            @if (Panel.Finished)
+            {
+                <MudText Typo="Typo.body2">Работа завершена</MudText>
+            }
+            else if (Panel.NoRepresentatives)
+            {
+                <MudText Typo="Typo.body2">Нет действующих полномочий для подписи.</MudText>
+            }
+            else if (Panel.HasForm && !Panel.CanSign && !Panel.CanFinish)
+            {
+                <MudText Typo="Typo.body2">Подписание недоступно.</MudText>
+            }
+            @if (Panel.Signed)
+            {
+                <MudText Typo="Typo.body2">Подписанный документ защищён от изменения.</MudText>
+            }
+        </div>
+    }
+    @if (!Panel.History.IsEmpty)
+    {
+        <ol class="clay-document-history" aria-label="История подписей">
+            @foreach (var sign in Panel.History)
+            {
+                <li @key="sign.Id" class="d-flex flex-wrap align-center gap-2">
+                    @if (sign.Text.Length>0) { <span>@sign.Text</span> }
+                    @if (sign.IsDelegated) { <span>ЗА</span> }
+                    @Person(sign.EmployeeFor,sign.ForName)
+                    @if (sign.IsDelegated)
+                    {
+                        <span>Автор подписи —</span>
+                        @Person(sign.Actor,sign.ActorName)
+                    }
+                    @if (Print)
+                    {
+                        <time datetime="@sign.AtUtc.ToString("O")">@DateTime.SpecifyKind(sign.AtUtc,DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm")</time>
+                    }
+                    else
+                    {
+                        <ClayLocalTime Value="sign.AtUtc" />
+                    }
+                    @if (!Print && sign.Removable && sign.Id>0)
+                    {
+                        <ClayToolbarButton Options="_remove" Disabled="@(Disabled || Panel.Modified)"
+                                           OnClick="@(() => ExecuteAsync(ClayDocumentCommand.Revoke,sign.Id))" />
+                    }
+                </li>
+            }
+        </ol>
+    }
+</section>
+
+@code {
+    /// <summary>Проверенные факты и права текущей ЭФ. Компонент не определяет вид документа.</summary>
+    [Parameter,EditorRequired] public ClaySignaturePanel Panel { get; set; } = null!;
+    /// <summary>Единая последовательность проверки, записи, выбора представителя и обновления.</summary>
+    [Parameter] public EventCallback<ClayDocumentAction> OnExecute { get; set; }
+    /// <summary>Переход к разрешённой карточке сотрудника.</summary>
+    [Parameter] public EventCallback<int> OnEmployee { get; set; }
+    /// <summary>Временная блокировка по состоянию оболочки или незавершённой области.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    private readonly ClayToolbarButtonOptions _sign = new() { Text="Подписать", Icon=Icons.Material.Filled.Draw };
+    private readonly ClayToolbarButtonOptions _finish = new() { Text="Завершить", Icon=Icons.Material.Filled.TaskAlt };
+    private readonly ClayToolbarButtonOptions _remove = new() { Text="Снять подпись",Icon=Icons.Material.Filled.RemoveCircleOutline,Color=Color.Error };
+    /// <summary>Печатное отображение без команд и ссылок.</summary>
+    [Parameter] public bool Print { get; set; }
+    private bool Disabled => Busy || Panel.Blocked;
+    private Task ExecuteAsync(ClayDocumentCommand action,int? id=null) =>
+        Disabled ? Task.CompletedTask : OnExecute.InvokeAsync(new ClayDocumentAction(action,id));
+
+    private RenderFragment Person(int id,string name) => @<text>
+        @if (Print || !OnEmployee.HasDelegate || id<=0)
+        {
+            <span>@name</span>
+        }
+        else
+        {
+            <MudLink OnClick="@(() => OnEmployee.InvokeAsync(id))" Typo="Typo.body2">@name</MudLink>
+        }
+    </text>;
+}

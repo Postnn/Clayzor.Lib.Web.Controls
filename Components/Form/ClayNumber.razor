@@ -46,7 +46,7 @@
     /// <summary>Настройки диапазона, точности и оформления.</summary>
     [Parameter] public ClayNumberOptions? Options { get; set; }
 
-    private string NumberFormat => _opt.Precision <= 0 ? "0" : "0." + new string('0', Math.Min(_opt.Precision, 10));
+    private string NumberFormat => _opt.Format ?? (_opt.Precision <= 0 ? "0" : "0." + new string('0', Math.Min(_opt.Precision, 10)));
 
     /// <inheritdoc />
     protected override void OnParametersSet()

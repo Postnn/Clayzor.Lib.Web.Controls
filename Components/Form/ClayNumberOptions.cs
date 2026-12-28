@@ -12,6 +12,10 @@ public sealed class ClayNumberOptions : ClayInputOptions
     /// <summary>Количество знаков после запятой от 0 до 10.</summary>
     public int Precision { get; set; }
 
+    /// <summary>Явный формат вывода, например 0.### для необязательных знаков без округления до целого.
+    /// При отсутствии используется прежняя фиксированная точность Precision.</summary>
+    public string? Format { get; set; }
+
     /// <summary>Шаг изменения кнопками.</summary>
     public decimal Step { get; set; } = 1;
 

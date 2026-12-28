@@ -4394,3 +4394,28 @@ body {
 }
 
 .clay-editor-scope-contents { display: contents; }
+
+/* Компоновка самостоятельной формы документа. */
+.clay-document-form { align-self: center; width: 100%; }
+.clay-document { display: grid; gap: 12px; min-width: 0; padding: 4px 8px 12px; }
+.clay-document > *, .clay-document-fields > *, .clay-document-period > *, .clay-document-header > * { min-width: 0; }
+.clay-document-title { font-size: 1.16rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.clay-document-signatures:empty { display: none; }
+.clay-document-history { padding-left: 0; margin: 6px 0 0; }
+.clay-document-history li { overflow-wrap: anywhere; }
+.clay-document-fields, .clay-document-section, .clay-document-description { display: grid; gap: 6px; min-width: 0; }
+.clay-document-header, .clay-document-period, .clay-document-inline {
+    display: grid; gap: 8px 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+}
+.clay-document-inline { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.clay-document-inline > * { min-width: 0; }
+.clay-document-header, .clay-document-description, .clay-document-section { margin: 4px 0; }
+.clay-document-form .clay-entity-form-toolbar { flex-wrap: wrap; }
+.clay-document-form .clay-entity-form-toolbar > .clay-form-toolbar { flex-basis: 30rem; }
+.clay-document-form .clay-entity-form-toolbar > [role="group"] { margin-left: auto; }
+@media (max-width: 600px) {
+    .clay-document { padding: 0 0 12px; gap: 8px; }
+    .clay-document-inline { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+    .clay-document-header, .clay-document-period { grid-template-columns: minmax(0, 1fr); }
+    .clay-document-form .clay-form-toolbar-bar { gap: 4px; }
+}
