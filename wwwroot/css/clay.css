@@ -3695,6 +3695,12 @@ body {
         outline-offset: -2px;
     }
 
+    .clay-search-page .clay-page-bar__commands
+        :is(button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]):focus-visible {
+        outline: var(--clay-focus-width, 2px) solid var(--clay-field-focus, var(--clay-focus, var(--mud-palette-primary)));
+        outline-offset: -2px;
+    }
+
     @media (forced-colors: active) {
         .clay-field-change:is([data-clay-field-changed], [data-clay-field-raw-changed]):where(:not(:has(> .clay-collection-field))) :is(.mud-input-outlined, .clay-select-field)::after {
             border-color: CanvasText;
@@ -3712,6 +3718,11 @@ body {
         }
 
         :is(.clay-entity-form, .clay-form-field, .clay-select, .mud-dialog)
+            :is(button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]):focus-visible {
+            outline-color: Highlight;
+        }
+
+        .clay-search-page .clay-page-bar__commands
             :is(button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]):focus-visible {
             outline-color: Highlight;
         }
