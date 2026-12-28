@@ -12,7 +12,7 @@
                 <span class="clay-tree-panel-title">@title</span>
                 <div class="d-flex align-center clay-tree-external-toolbar">
                     <ClayTreeQuickSearch Tree="this" />
-                    @if (BuildFilterColumns().Count > 0)
+                    @if ((BuildFilterColumns().Count > 0 || AvailableConditions != null))
                     {
                         <MudBadge Content="@ActiveFilterCount" Visible="@(ActiveFilterCount > 0)"
                                   Color="Color.Primary" Overlap="true">
@@ -29,7 +29,7 @@
                 </div>
             </div>
         }
-        else if (Options.ShowFilterToolbar && BuildFilterColumns().Count > 0)
+        else if (Options.ShowFilterToolbar && (BuildFilterColumns().Count > 0 || AvailableConditions != null))
         {
             <div class="clay-tree-toolbar">
                 <div class="clay-tree-toolbar-row">

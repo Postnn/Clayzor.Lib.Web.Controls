@@ -19,6 +19,46 @@ public partial class ClayTreeView
 
     [Inject] private IDialogService DialogService { get; set; } = default!;
 
+    /// <summary>Тип записей НастройкиУсловия, как в ClayGrid. Без типа каталог скрыт.</summary>
+    [Parameter] public string? ConditionType { get; set; }
+
+    /// <summary>Доступные текущему пользователю коды и подписи без SQL.</summary>
+    [Parameter] public IReadOnlyList<ClayNamedCondition> Conditions { get; set; } = [];
+
+    /// <summary>Владелец данных повторно проверяет права и возвращает серверные предикаты по кодам.</summary>
+    [Parameter] public Func<int[], CancellationToken, Task<IReadOnlyDictionary<int, string>>>? ResolveConditionsAsync { get; set; }
+
+    private readonly CancellationTokenSource _conditionLifetime = new();
+    private int _filterGeneration;
+    private IReadOnlyList<ClayNamedCondition>? AvailableConditions => string.IsNullOrWhiteSpace(ConditionType)
+        ? null : Conditions.Where(x => x.Kind == ConditionType && x.Id > 0).DistinctBy(x => x.Id).ToArray();
+
+    private static IEnumerable<ClayNamedCondition> References(ClayFilterGroupNode group)
+    {
+        foreach (var node in group.Nodes)
+        {
+            if (node is ClayNamedCondition condition) yield return condition;
+            if (node is ClayFilterGroupNode nested)
+                foreach (var child in References(nested)) yield return child;
+        }
+    }
+
+    private async Task<string?> BuildPredicateAsync(ClayFilterGroupNode root, DynamicParameters args, ISet<string> columns)
+    {
+        var selected = References(root).ToArray();
+        if (selected.Length == 0) return ClayCompositeSqlBuilder.Build(root, args, columns);
+        var ids = selected.Select(x => x.Id).Distinct().ToArray();
+        var type = ConditionType;
+        bool Allowed() => type == ConditionType && AvailableConditions is { } choices &&
+            selected.All(x => x.Kind == type && choices.Any(y => y.Id == x.Id));
+        if (!Allowed() || ResolveConditionsAsync is not { } resolve)
+            throw new FormatException();
+        var verified = await resolve(ids, _conditionLifetime.Token);
+        if (resolve != ResolveConditionsAsync || !Allowed() || ids.Any(id => !verified.TryGetValue(id, out var sql) || string.IsNullOrWhiteSpace(sql)))
+            throw new FormatException();
+        return ClayCompositeSqlBuilder.Build(root, args, columns, null, x => verified[x.Id]);
+    }
+
     // ── Fields ───────────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -103,13 +143,16 @@ public partial class ClayTreeView
 
     private async Task OpenTreeFilterDialogAsync()
     {
+        var generation = _filterGeneration;
+        var owner = ConditionType;
         var cols = BuildFilterColumns();
-        if (cols.Count == 0)
+        if (cols.Count == 0 && AvailableConditions == null)
             return;
 
         var parameters = new DialogParameters<ClayFilterDialog>
         {
             { x => x.Root,    _filterRoot.Nodes.Count > 0 ? _filterRoot : new ClayFilterGroupNode() },
+            { x => x.Conditions, AvailableConditions },
             { x => x.Columns, (IReadOnlyList<ClayFilterColumnInfo>)cols },
         };
         var options = new DialogOptionsEx
@@ -123,6 +166,7 @@ public partial class ClayTreeView
             "Настраиваемый фильтр", parameters, options);
         var result = await dialog.Result;
 
+        if (owner != ConditionType || generation != _filterGeneration) return;
         if (result is not null && !result.Canceled && result.Data is ClayFilterGroupNode newRoot)
         {
             // Пустой результат (сброс) — трактовать как «фильтра нет»
@@ -228,7 +272,7 @@ public partial class ClayTreeView
     /// </summary>
     private bool ComputeIsDefaultOnly()
     {
-        if (_filterRoot.Nodes.Count == 0)
+        if (_filterRoot.Nodes.Count == 0 || References(_filterRoot).Any())
             return false;
 
         var filterCols = BuildFilterColumns();
@@ -354,6 +398,7 @@ public partial class ClayTreeView
     /// </summary>
     private async Task ApplyFilterAsync()
     {
+        var generation = ++_filterGeneration;
         if (_filterRoot.Nodes.Count == 0 && !HasQuickSearch)
         {
             _isDefaultOnly     = false;
@@ -389,7 +434,26 @@ public partial class ClayTreeView
             knownColumns.Add(Options.Schema.TextColumn);
 
         var dp = new DynamicParameters();
-        var whereClause = ClayCompositeSqlBuilder.Build(BuildEffectiveFilterRoot(), dp, knownColumns);
+        string? whereClause;
+        try
+        {
+            whereClause = await BuildPredicateAsync(BuildEffectiveFilterRoot(), dp, knownColumns);
+        }
+        catch (OperationCanceledException) when (_conditionLifetime.IsCancellationRequested) { return; }
+        catch (Exception ex) when (ex is FormatException or UnauthorizedAccessException or Microsoft.Data.SqlClient.SqlException)
+        {
+            if (generation != _filterGeneration) return;
+            _roots.Clear();
+            _byId.Clear();
+            _filterMatchCount = 0;
+            _filterCapped = false;
+            _error = "Дополнительное условие недоступно. Проверьте фильтр.";
+            await OnLoadError.InvokeAsync(_error);
+            StateHasChanged();
+            return;
+        }
+        if (generation != _filterGeneration) return;
+        _error = null;
 
         if (whereClause is null)
         {
@@ -411,8 +475,9 @@ public partial class ClayTreeView
         {
             await RunBusyAsync("Поиск…", async () =>
             {
+                if (generation != _filterGeneration) return;
                 var result = await _dataSource.LoadFilteredAsync(whereClause, dp, max);
-                if (quickSearchRevision != _quickSearchRevision)
+                if (generation != _filterGeneration || quickSearchRevision != _quickSearchRevision)
                     return;
                 if (result.Error is not null)
                 {
@@ -447,6 +512,7 @@ public partial class ClayTreeView
                 BuildTreeFromFlatNodes(flatNodes);
 
                 var rootResult = await _dataSource.LoadLevelAsync(new ClayTreeLoadRequest(null));
+                if (generation != _filterGeneration) return;
                 if (rootResult.Error is null)
                 {
                     foreach (var root in rootResult.Nodes)

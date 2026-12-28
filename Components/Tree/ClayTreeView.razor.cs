@@ -206,6 +206,10 @@ public partial class ClayTreeView : ComponentBase, IClayTreeView, IDisposable
     /// <summary>Освобождает собственный <see cref="DbManager"/>, если был создан.</summary>
     public void Dispose()
     {
+        if (_conditionLifetime.IsCancellationRequested) return;
+        _filterGeneration++;
+        _conditionLifetime.Cancel();
+        _conditionLifetime.Dispose();
         _ = ReleaseKeyboardAsync();
         _customDb?.Dispose();
     }
@@ -245,9 +249,20 @@ public partial class ClayTreeView : ComponentBase, IClayTreeView, IDisposable
         await ApplyFilterAsync();
     }
 
+    private string? _conditionType;
+    private Filter.ClayNamedCondition[] _available = [];
+    private Delegate? _resolver;
+
     /// <inheritdoc/>
     protected override async Task OnParametersSetAsync()
     {
+        var catalog = AvailableConditions ?? [];
+        var changed = ConditionType != _conditionType || !_available.SequenceEqual(catalog)
+            || !Equals(_resolver, ResolveConditionsAsync);
+        _conditionType = ConditionType;
+        _available = [..catalog];
+        _resolver = ResolveConditionsAsync;
+        if (changed) _filterGeneration++;
         _filterColumnsCache = null; // Options могли смениться — колонки фильтра пересоберутся лениво
 
         // Мутационные настройки могли смениться (TableName, строка подключения, колонки схемы Id/Parent/L/R) —
@@ -270,6 +285,12 @@ public partial class ClayTreeView : ComponentBase, IClayTreeView, IDisposable
             _source = new ClayTreeSource(selectSql, mode, Options.Schema, orderBy, rootId,
                 ExtraWhere: _source.ExtraWhere, ExtraWhereParams: _source.ExtraWhereParams);
             _dataSource = DataSource ?? new ClaySqlTreeDataSource(ResolveDb(), _source);
+            await ApplyFilterAsync();
+        }
+        else if (changed && References(_filterRoot).Any())
+        {
+            _roots.Clear();
+            _byId.Clear();
             await ApplyFilterAsync();
         }
     }
