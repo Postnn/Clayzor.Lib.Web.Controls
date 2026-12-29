@@ -210,6 +210,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         ++_generation;
         ++_reading;
         model.RevokeAccess();
+        _draftOwner=new();
         _target=_watched=null;
         Unsubscribe();
         _page=null;
@@ -240,12 +241,13 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         }
     }
 
-    private async Task OpenAsync(string address)
+    private async Task OpenAsync(string address,bool retry=false)
     {
         var generation=++_generation;
+        // Смена адреса создаёт другую область. Повтор загрузки меняет только поколение ответа.
+        if (!retry || address!=_address)
+            _draftOwner=generation==1 && DraftOwner!=null ? DraftOwner : new();
         _address=address;
-        // Передать область можно только при первом подключении. Переход на другой адрес начинает новую форму.
-        _draftOwner=generation==1 && DraftOwner!=null ? DraftOwner : new();
         _modal=_closed=_ready=_lateInput=_external=_cleanup=_closing=_working=_register=false;
         _loading=true;
         _page=null;
@@ -284,7 +286,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
 
     private Task RetryAsync()
     {
-        if (_page==null) return OpenAsync(Navigation.Uri);
+        if (_page==null) return OpenAsync(Navigation.Uri,retry:true);
         if (!_ready && !_working && !_cleanup) _register=true;
         return Task.CompletedTask;
     }
@@ -344,7 +346,16 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
                     throw new InvalidOperationException("Ввод изменился во время регистрации.");
                 var typed=_draftOwner.ForRestore(registration.Restore.TypedScopes?.GetValueOrDefault("main")??
                     registration.Restore.TypedState);
-                if (!string.IsNullOrEmpty(typed)) await model.RestoreAsync(typed,token);
+                if (_draftOwner.FinishedRevision(typed) is long stored)
+                {
+                    if (!await CheckAccessAsync(model)) return;
+                    // Поздний ввод принадлежит пользователю. CAS допустим лишь на ревизии отправки.
+                    if (input!=_input || _draftOwner.FinishedRevision(typed)!=stored ||
+                        stored>registration.Restore.Revision ||
+                        stored==registration.Restore.Revision && !await ClearMainAsync(registration,stored,token))
+                        throw new InvalidOperationException("Ввод изменился после подписи.");
+                }
+                else if (!string.IsNullOrEmpty(typed)) await model.RestoreAsync(typed,token);
                 if (_draftOwner.ProtectedInput!=null && !model.View.Unknown)
                     throw new InvalidOperationException("Не завершено восстановление защищённой операции.");
                 if (!Current(model)) return;
@@ -430,7 +441,10 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         var before=await draft.ReadEditorScopeAsync("main",ct);
         if (!Current(owner) || draft!=_draft || input!=_input || owner.View.Unconfirmed==null)
             throw new OperationCanceledException();
-        var revision=await draft.SaveTypedScopeAsync("main",owner.Draft,ct);
+        var snapshot=owner.Draft;
+        // Ответ JS может потеряться уже после приёма. Само ожидание не разрешает отправку.
+        _draftOwner.ExpectStorage(_draftOwner.Revision,checked(before.Revision+1));
+        var revision=await draft.SaveTypedScopeAsync("main",snapshot,ct);
         var health=await draft.GetHealthAsync(ct);
         if (!Current(owner) || draft!=_draft || input!=_input || revision!=before.Revision+1 ||
             !health.Healthy || health.PersistedRevision<revision || health.Revision!=revision)

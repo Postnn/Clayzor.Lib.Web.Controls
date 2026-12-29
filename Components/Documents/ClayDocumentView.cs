@@ -93,6 +93,31 @@ public sealed class ClayDocumentDraftOwner
 
     private string? _issued;
     private string? _protected;
+    private long? _expectedStorageRevision;
+    private (string Text,long Stored)? _completed;
+
+    internal void ExpectStorage(long expected,long stored)
+    {
+        lock (_gate) if (expected==_revision && _issued!=null) _expectedStorageRevision=stored;
+    }
+
+    /// <summary>Запомнить точный снимок завершённой попытки подписи, включая отказ до отправки.</summary>
+    public void FinishSignature(long expected)
+    {
+        lock (_gate)
+        {
+            if (expected!=_revision) return;
+            if (_expectedStorageRevision is long stored && _issued!=null)
+                _completed=(_issued,stored);
+            _protected=_issued=null;
+            _expectedStorageRevision=null;
+        }
+    }
+
+    internal long? FinishedRevision(string? text)
+    {
+        lock (_gate) return _completed is {} done && done.Text==text ? done.Stored : null;
+    }
 
     /// <summary>Последний доставленный снимок незавершённой операции только этой живой области.</summary>
     public string? ProtectedInput { get { lock (_gate) return _protected; } }
@@ -131,6 +156,8 @@ public sealed class ClayDocumentDraftOwner
         lock (_gate)
         {
             if (expected!=null && expected!=_revision) return;
+            _completed=null;
+            _expectedStorageRevision=null;
             _protected=_issued=null;
         }
     }
@@ -142,6 +169,8 @@ public sealed class ClayDocumentDraftOwner
         {
             if (_revision!=current) return false;
             _revision=checked(current+1);
+            _completed=null;
+            _expectedStorageRevision=null;
             _issued=null;
             return true;
         }
