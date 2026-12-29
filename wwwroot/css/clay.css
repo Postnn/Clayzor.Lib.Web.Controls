@@ -2944,6 +2944,18 @@ body {
     --clay-picker-width: var(--clay-date-width);
 }
 
+/* Кнопка календаря вместе с подсветкой остаётся внутри рамки поля. */
+.clay-date.mud-picker .mud-input-adornment-end > .mud-input-adornment-icon-button {
+    margin: 0;
+    padding: 0;
+    inline-size: 28px;
+    block-size: calc(var(--clay-control-height) - 2px);
+}
+
+.clay-date.mud-picker .mud-input-adornment-end > .mud-input-adornment-icon-button .mud-icon-root {
+    max-block-size: calc(var(--clay-control-height) - 2px);
+}
+
 .clay-time.mud-picker {
     --clay-picker-width: var(--clay-time-width);
 }
