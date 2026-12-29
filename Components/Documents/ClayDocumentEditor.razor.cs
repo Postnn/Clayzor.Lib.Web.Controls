@@ -62,7 +62,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
     private ClayEditorFocusScope? _focus;
     private IDialogReference? _cancel;
     private TPage? _page;
-    private Exception? _ownedError;
+    private Exception? _ownedError,_outcomeError;
     private string? _address,_message,_ownAddress;
     private DocumentEntry? _entry;
     private bool _finish,_modal;
@@ -73,7 +73,20 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
     private bool Current(TPage owner) => !_disposed && !_closed && ReferenceEquals(owner,_page);
 
     /// <inheritdoc/>
-    protected override void OnInitialized() => Navigation.LocationChanged+=LocationChanged;
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged+=LocationChanged;
+        Errors.OnChanged+=ErrorChanged;
+    }
+
+    private bool OutcomeInBar => _outcomeError!=null && Errors.IsCurrent(_outcomeError);
+
+    private void ErrorChanged()
+    {
+        if (_disposed || _outcomeError==null || OutcomeInBar) return;
+        _outcomeError=null;
+        _=InvokeAsync(StateHasChanged);
+    }
 
     private void LocationChanged(object? sender,LocationChangedEventArgs args)
     {
@@ -465,9 +478,15 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
     private void Error(string? message,Exception? failure=null)
     {
         if (_disposed) return;
+        Notice.Clear();
         if (failure==null) _message=message;
         else if (!ClayErrorService.IsSqlFailure(failure) && !Errors.IsCurrent(failure))
-            Errors.ReportOperationFailure(message??"Операция не выполнена.",failure);
+        {
+            var pending=_page?.View is { Unknown:true } state ? state.Unconfirmed : null;
+            Errors.ReportOperationFailure(pending!=null ? $"{pending} Не повторяйте запись до сверки." :
+                message??"Операция не выполнена.",failure);
+            if (pending!=null) _outcomeError=failure;
+        }
         for (var candidate=failure;candidate!=null;candidate=candidate.InnerException)
             if (Errors.IsCurrent(candidate)) { _ownedError=candidate; break; }
         StateHasChanged();
@@ -479,6 +498,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         _disposed=true;
         ++_generation;
         Navigation.LocationChanged-=LocationChanged;
+        Errors.OnChanged-=ErrorChanged;
         if (_circuit!=null) _circuit.Changed-=ConnectionChanged;
         _life.Cancel();
         _life.Dispose();

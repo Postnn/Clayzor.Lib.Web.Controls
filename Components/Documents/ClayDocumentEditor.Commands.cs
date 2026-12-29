@@ -173,12 +173,14 @@ public partial class ClayDocumentEditor<TPage>
                 await Changes.PublishAsync(accepted.Type,accepted.Id,_subscription);
             if (!Current(owner)) return;
             if (result.Failure!=null) Error(result.Message,result.Failure);
+            else if (!result.Completed && result.Message!=null) Notice.Clear();
             if (!result.Completed || owner.View.Modified || late || _input!=input)
             {
                 if (changed && (_input!=input || late) && !owner.View.Modified) _lateInput=true;
                 await ChangedAsync(owner);
                 if (!Current(owner)) return;
-                _message=owner.View.Unknown ? null : result.Failure==null || result.Changed ? result.Message : null;
+                var inBar=result.Failure!=null && Errors.IsCurrent(result.Failure);
+                _message=owner.View.Unknown || inBar ? null : result.Message;
                 if (_message==null && _lateInput) _message="После сохранения поступил новый ввод. Проверьте поля.";
                 if (owner.View.FirstProblem is { } path)
                     await JS.InvokeVoidAsync("clayDialogResult.focus",token,path);

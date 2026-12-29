@@ -40,7 +40,10 @@ else
                         </header>
                         @if (state.Unknown)
                         {
-                            <MudAlert Severity="Severity.Error">@(state.Unconfirmed??"Исход операции неизвестен.") Не повторяйте запись до сверки.</MudAlert>
+                            @if (!_modal && !OutcomeInBar)
+                            {
+                                <MudText role="status">@(state.Unconfirmed??"Исход операции неизвестен.") Не повторяйте запись до сверки.</MudText>
+                            }
                             @if (model.UnconfirmedInput.ToArray() is { Length:>0 } evidence)
                             {
                                 <details class="clay-document-retained">
@@ -69,7 +72,7 @@ else
                         {
                             <MudText Typo="Typo.body2">Уже сохранённые связанные записи остаются в базе при отмене изменений формы.</MudText>
                         }
-                        @if (state.Pending && state.Signs.HasForm)
+                        @if (state.Pending && state.Signs.HasForm && !state.Unknown && _message==null)
                         {
                             <MudAlert Severity="Severity.Warning">Электронная форма №@state.Id сохранена. Проверьте незаписанные строки перед продолжением.</MudAlert>
                         }
