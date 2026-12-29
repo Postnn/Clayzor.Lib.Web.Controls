@@ -71,8 +71,10 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
     private bool _finish,_modal;
     private bool _ready,_working,_loading=true,_closed,_disposed,_lateInput,_register,_cleanup,_closing,_external;
     private long _generation,_input;
+    private bool AwaitingRestore => !_ready && !_cleanup && !_working;
+    private bool Unresolved => _page?.View.Unknown==true || _draftOwner?.ProtectedInput!=null;
     private bool WarnOnLeave => !_disposed && !_closed && !_closing &&
-        (_working || _lateInput || _page?.View is { Modified:true } or { Unknown:true } or { Busy:true });
+        (_working || _lateInput || Unresolved || _page!=null && AwaitingRestore || _page?.View is { Modified:true } or { Unknown:true } or { Busy:true });
     private bool Current(TPage owner) => !_disposed && !_closed && ReferenceEquals(owner,_page);
 
     /// <inheritdoc/>
@@ -335,13 +337,16 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
             if (!Current(model)) { await registration.DisposeAsync(); return; }
             _draft=registration;
             _events=_events with { Draft=registration };
-            if (registration.IsEnabled && registration.Restore.HasDraft)
+            if (registration.IsEnabled && (registration.Restore.HasDraft || _draftOwner.ProtectedInput!=null))
             {
                 if (input!=_input || registration.IsEnabled &&
                     (await registration.ReadEditorCloseStateAsync(token)).Revision!=registration.Restore.Revision)
                     throw new InvalidOperationException("Ввод изменился во время регистрации.");
-                var typed=registration.Restore.TypedScopes?.GetValueOrDefault("main")??registration.Restore.TypedState;
+                var typed=_draftOwner.ForRestore(registration.Restore.TypedScopes?.GetValueOrDefault("main")??
+                    registration.Restore.TypedState);
                 if (!string.IsNullOrEmpty(typed)) await model.RestoreAsync(typed,token);
+                if (_draftOwner.ProtectedInput!=null && !model.View.Unknown)
+                    throw new InvalidOperationException("Не завершено восстановление защищённой операции.");
                 if (!Current(model)) return;
                 if (input!=_input) throw new InvalidOperationException("Ввод изменился во время восстановления.");
                 if (!model.View.Unknown) await registration.ApplyRawAsync(token);
@@ -381,14 +386,17 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
             if (_closing || !Current(owner) || draft!=_draft || !draft.IsEnabled) return;
             // Снимок формируем только после предыдущей записи. Поздний autosave не может затереть запрет повтора.
             var view=owner.View;
-            if (!view.Modified && view.Unconfirmed==null && !view.Unknown && !_lateInput)
+            if (!view.Modified && view.Unconfirmed==null && !Unresolved && !_lateInput)
             {
                 var state=await draft.ReadEditorScopeAsync("main",_life.Token);
-                if (!_closing && Current(owner) && !owner.View.Modified && owner.View.Unconfirmed==null && !owner.View.Unknown && !_lateInput && draft==_draft)
+                if (!_closing && Current(owner) && !owner.View.Modified && owner.View.Unconfirmed==null && !Unresolved && !_lateInput && draft==_draft)
                     await ClearMainAsync(draft,state.Revision,_life.Token);
                 return;
             }
-            var revision=await draft.SaveTypedScopeAsync("main",owner.Draft,_life.Token);
+            var snapshot=owner.Draft;
+            var issued=_draftOwner.Revision;
+            var revision=await draft.SaveTypedScopeAsync("main",snapshot,_life.Token);
+            if (revision>0 && Current(owner) && draft==_draft) _draftOwner.Delivered(issued);
             if (draft.IsEnabled && revision<=0) throw new InvalidOperationException("Не получена ревизия.");
         }
         catch (Exception ex)

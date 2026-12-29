@@ -35,7 +35,7 @@ public partial class ClayDocumentEditor<TPage>
             if (!Current(owner) || draft!=_draft || input!=_input || state.Revision!=owner.View.Revision) return null;
             var pending=raw?.HasRaw==true && draft!=null && (await draft.ReadEditorScopeAsync("main",_life.Token)).HasRaw;
             if (!Current(owner) || draft!=_draft || input!=_input || state.Revision!=owner.View.Revision) return null;
-            return new(state.Modified || _lateInput || state.Unknown || pending,_generation,state.Revision,raw?.Revision,input);
+            return new(state.Modified || _lateInput || Unresolved || AwaitingRestore || pending,_generation,state.Revision,raw?.Revision,input);
         }
         catch (Exception ex) { if (Current(owner)) Error("Не удалось проверить текущий ввод.",ex); return null; }
     }
@@ -45,7 +45,7 @@ public partial class ClayDocumentEditor<TPage>
         if (_page is not {} owner || _working || _disposed) return;
         try
         {
-            if (!await CheckAccessAsync(owner) || owner.View.Unknown) return;
+            if (!await CheckAccessAsync(owner) || Unresolved || !_ready) return;
             await owner.ValidateAsync(_events.Lifetime);
             if (!Current(owner)) return;
             _message=null;
@@ -56,7 +56,7 @@ public partial class ClayDocumentEditor<TPage>
 
     private async Task ReloadAsync()
     {
-        if (_page is not {} owner || _working || _disposed || owner.View.Unknown || owner.View.Busy) return;
+        if (_page is not {} owner || _working || _disposed || !_ready || Unresolved || owner.View.Busy) return;
         var observed=await ReadStateAsync();
         if (observed==null || !Current(owner)) return;
         if (observed.Modified) { await RefreshAsync(); return; }
@@ -65,7 +65,7 @@ public partial class ClayDocumentEditor<TPage>
 
     private async Task ReadFreshAsync(TPage owner,ClayEditorState state,bool resetting,bool fromOther=false)
     {
-        if (!Current(owner) || _entry==null || _cleanup || _working || owner.View.Unknown || !fromOther && owner.View.Busy) return;
+        if (!Current(owner) || _entry==null || _cleanup || _working || !_ready || Unresolved || !fromOther && owner.View.Busy) return;
         var ticket=++_reading;
         var token=_life.Token;
         try
@@ -87,6 +87,7 @@ public partial class ClayDocumentEditor<TPage>
                 else _message="Пока шло чтение, ввод изменился. Проверьте данные.";
                 return;
             }
+            if (!_ready || Unresolved) return;
             if (_draft is {} draft && state.DraftRevision is long version &&
                 !await ClearMainAsync(draft,version,token)) return;
             if (!Current(owner) || ticket!=_reading || _working || owner.View.Revision!=state.Revision || _input!=state.InputRevision) return;
@@ -132,7 +133,7 @@ public partial class ClayDocumentEditor<TPage>
 
     private async Task ExecuteAsync(ClayDocumentAction action)
     {
-        if (_page is not {} owner || !_ready || _draft==null || _working || _closing || _cleanup || _disposed ||
+        if (_page is not {} owner || !_ready || Unresolved || _draft==null || _working || _closing || _cleanup || _disposed ||
             owner.View is { Busy:true } or { Blocked:true } || action.Command==ClayDocumentCommand.DeleteForm && !Options.ShowDelete)
             return;
         var initial=owner.View;
@@ -278,7 +279,10 @@ public partial class ClayDocumentEditor<TPage>
             {
                 if (_draft.IsEnabled && (owner.View.Modified || _lateInput))
                 {
-                    var revision=await _draft.SaveTypedScopeAsync("main",owner.Draft,_events.Lifetime);
+                    var snapshot=owner.Draft;
+                    var issued=_draftOwner.Revision;
+                    var revision=await _draft.SaveTypedScopeAsync("main",snapshot,_events.Lifetime);
+                    if (revision>0 && Current(owner)) _draftOwner.Delivered(issued);
                     if (revision<=0) throw new InvalidOperationException("Нет подтверждения переноса ввода.");
                 }
                 await _draft.EnsureCommandAllowedAsync(_events.Lifetime);
@@ -303,12 +307,12 @@ public partial class ClayDocumentEditor<TPage>
 
     private async Task<ClayEditorCancelChoice> AskCancelAsync(TPage owner,ClayEditorState state)
     {
-        if (!state.Modified && !owner.View.Busy) return ClayEditorCancelChoice.CloseWithoutSaving;
+        if (!Unresolved && !AwaitingRestore && !state.Modified && !owner.View.Busy) return ClayEditorCancelChoice.CloseWithoutSaving;
         if (_cancel!=null) return ClayEditorCancelChoice.Continue;
-        var parameters=new DialogParameters { [nameof(ClayEditorCancelDialog.AllowReset)]=!owner.View.Unknown };
+        var parameters=new DialogParameters { [nameof(ClayEditorCancelDialog.AllowReset)]=!Unresolved && _ready };
         if (owner.View.Id==0) parameters[nameof(ClayEditorCancelDialog.ResetText)]="Вернуть исходные значения";
-        if (owner.View.Unknown || owner.View.IndependentChanges)
-            parameters[nameof(ClayEditorCancelDialog.Message)]=owner.View.Unknown ?
+        if (Unresolved || owner.View.IndependentChanges)
+            parameters[nameof(ClayEditorCancelDialog.Message)]=Unresolved ?
                 "Исход записи неизвестен. Закрытие удалит местный ввод, но не отменит операцию в базе." :
                 "Уже сохранённые связанные записи останутся в базе. Что сделать с несохранённым вводом?";
         var focus=_focus;
@@ -342,6 +346,7 @@ public partial class ClayDocumentEditor<TPage>
 
     private async Task BeforeNavigationAsync(LocationChangingContext context)
     {
+        if (!_closed && !_disposed && _page==null && Unresolved) { context.PreventNavigation(); return; }
         if (_closed || _disposed || context.TargetLocation==_ownAddress || context.TargetLocation==_address || _page==null) return;
         var owner=_page;
         if (_working || _closing || _cleanup || owner.View.Busy || await ReadStateAsync() is not {} state)
@@ -365,6 +370,7 @@ public partial class ClayDocumentEditor<TPage>
         try
         {
             await _savingDraft;
+            if (!Current(owner) || _draft==null && (Unresolved || AwaitingRestore)) return false;
             if (_draft is {} draft)
             {
                 if (revision==null || !await draft.CloseRamIfRevisionAsync(revision.Value))
@@ -374,6 +380,7 @@ public partial class ClayDocumentEditor<TPage>
                 }
                 _draft=null;
             }
+            _draftOwner.Forget();
             _ready=false;
             _cleanup=false;
             return true;

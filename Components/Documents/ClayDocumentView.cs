@@ -87,12 +87,65 @@ public sealed class ClayDocumentDraftOwner
     /// <summary>Совпадает с экземпляром RAM-регистрации DR-01.</summary>
     public Guid Instance { get; }=Guid.NewGuid();
     private long _revision;
-    /// <summary>Допустима только последняя выданная ревизия в живой области.</summary>
-    public long Revision => Interlocked.Read(ref _revision);
+    private readonly Lock _gate=new();
+    /// <summary>Верхняя граница выдачи, независимая от ревизии хранения в браузере.</summary>
+    public long Revision { get { lock (_gate) return _revision; } }
+
+    private string? _issued;
+    private string? _protected;
+
+    /// <summary>Последний доставленный снимок незавершённой операции только этой живой области.</summary>
+    public string? ProtectedInput { get { lock (_gate) return _protected; } }
+
+    /// <summary>Формирование значения не подтверждает доставку. Обычный черновик не удерживается.</summary>
+    public void Issue(long revision,string? pending)
+    {
+        lock (_gate)
+        {
+            if (revision!=_revision) throw new InvalidOperationException("Снимок устарел.");
+            _issued=pending;
+        }
+    }
+
+    /// <summary>Ответ учитывается только для последней выдачи. Номер регистрации JS здесь не используется.</summary>
+    public void Delivered(long revision)
+    {
+        lock (_gate) if (revision==_revision && _issued!=null) _protected=_issued;
+    }
+
+    /// <summary>При потере ответа браузер может вернуть только точный выданный либо подтверждённый текст.</summary>
+    public bool MatchesProtected(string text,long revision)
+    {
+        lock (_gate) return text==_protected || revision==_revision && text==_issued;
+    }
+
+    /// <summary>При нескольких обрывах выбирает доверенную защиту вместо неизвестной промежуточной версии.</summary>
+    public string? ForRestore(string? received)
+    {
+        lock (_gate) return received!=null && received==_issued ? received : _protected??received;
+    }
+
+    /// <summary>Завершение определённой операции или отзыв доступа аннулирует оба текста.</summary>
+    public void Forget(long? expected=null)
+    {
+        lock (_gate)
+        {
+            if (expected!=null && expected!=_revision) return;
+            _protected=_issued=null;
+        }
+    }
 
     /// <summary>Поздний ответ прежней страницы не должен вытеснить уже защищённую отправку.</summary>
-    public bool TryAdvance(long current) =>
-        Interlocked.CompareExchange(ref _revision,checked(current+1),current)==current;
+    public bool TryAdvance(long current)
+    {
+        lock (_gate)
+        {
+            if (_revision!=current) return false;
+            _revision=checked(current+1);
+            _issued=null;
+            return true;
+        }
+    }
 }
 
 /// <summary>Контракт презентации для подключения нового экрана без ссылок на типы приложения.</summary>

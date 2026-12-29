@@ -4397,7 +4397,44 @@ body {
 
 /* Компоновка самостоятельной формы документа. */
 .clay-document-form { align-self: center; width: 100%; }
-.clay-document { display: grid; gap: 12px; min-width: 0; padding: 4px 8px 12px; }
+/* Высота принадлежит окну документа. Ошибки, команды и подвал занимают место до расчёта области полей. */
+.mud-main-content:has(.clay-document-form) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: clip;
+}
+.clay-entity-form-layout:has(> .clay-document-form) {
+    flex: 1 1 0;
+    height: auto;
+    overflow: clip;
+}
+.clay-document-form > .clay-entity-form-content {
+    display: flex;
+    flex-direction: column;
+    overflow: clip;
+}
+.clay-document {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    gap: 12px;
+    padding: 4px 8px 12px;
+}
+.clay-document-scroll {
+    display: grid;
+    align-content: start;
+    gap: inherit;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-block: 2px;
+    margin-block: -2px;
+}
+.clay-document-scroll > * { min-width: 0; }
+.clay-document-heading .clay-document-history { max-height: 22dvh; overflow-y: auto; }
 .clay-document > *, .clay-document-fields > *, .clay-document-period > *, .clay-document-header > * { min-width: 0; }
 .clay-document-heading { display: flex; align-items: flex-start; flex-wrap: wrap; gap: .5rem 1rem; }
 .clay-document-heading .clay-document-title { flex: 1 1 24rem; min-width: 0; overflow-wrap: anywhere; margin: 0; }
