@@ -33,6 +33,10 @@
                     {
                         @Command(ClayDocumentCommand.Revoke,"снять подпись",sign.Id)
                     }
+                    else if (!Print && sign.Id>0 && sign.RevokeDenial is {} reason)
+                    {
+                        <span data-denial="Revoke">Снятие подписи №@sign.Id — @reason</span>
+                    }
                 </li>
             }
         </ol>
@@ -57,13 +61,16 @@
         {
             <MudText Typo="Typo.body2">Нет действующих полномочий для подписи.</MudText>
         }
-        else if (Panel.Reason is {} reason)
+        else
         {
-            <MudText Typo="Typo.body2">@reason</MudText>
-        }
-        else if (Panel.HasForm && !Panel.CanSign && !Panel.CanFinish)
-        {
-            <MudText Typo="Typo.body2">Подписание недоступно.</MudText>
+            @if (Panel.SignDenial is {} ordinary)
+            {
+                <MudText Typo="Typo.body2" data-denial="Sign">Обычная подпись — @ordinary</MudText>
+            }
+            @if (Panel.FinishDenial is {} final)
+            {
+                <MudText Typo="Typo.body2" data-denial="Finish">Завершение — @final</MudText>
+            }
         }
         @if (Panel.Signed)
         {

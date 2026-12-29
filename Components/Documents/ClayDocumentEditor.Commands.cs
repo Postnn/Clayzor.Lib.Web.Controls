@@ -145,6 +145,10 @@ public partial class ClayDocumentEditor<TPage>
         var changed=false;
         try
         {
+            // Субъект может смениться без разрыва соединения. До диалогов и команд нужна
+            // актуальная проверка, а после ожидания — всё тот же владелец и тот же ввод.
+            if (!await CheckAccessAsync(owner) || draft!=_draft || token.IsCancellationRequested ||
+                initial.Revision!=owner.View.Revision || input!=_input || owner.View.Blocked) return;
             await _savingDraft;
             await draft.EnsureScopesCanBeAcceptedAsync(["main"],token);
             var baseline=await draft.ReadEditorCloseStateAsync(token);
@@ -163,7 +167,9 @@ public partial class ClayDocumentEditor<TPage>
             if (owner.AccessLost(result.Failure)) { await DeniedAsync(owner); return; }
             var accepted=owner.View;
             changed=result.Changed;
-            var late=accepted.Revision!=initial.Revision || _input!=input;
+            // Защитный конфликт сам повышает ревизию. После подтверждённого сохранения
+            // без новых правок «Обновить» должно перечитать права и ту же карточку.
+            var late=_input!=input || !accepted.Conflicted && accepted.Revision!=initial.Revision;
             if (accepted.Id>0 && accepted.Id!=_entry?.Id)
             {
                 await AdoptAddressAsync(owner,accepted);
@@ -270,10 +276,10 @@ public partial class ClayDocumentEditor<TPage>
             var transferred=owner.View.Revision;
             if (_draft!=null)
             {
-                if (owner.View.Modified || _lateInput)
+                if (_draft.IsEnabled && (owner.View.Modified || _lateInput))
                 {
                     var revision=await _draft.SaveTypedScopeAsync("main",owner.Draft,_events.Lifetime);
-                    if (_draft.IsEnabled && revision<=0) throw new InvalidOperationException("Нет подтверждения переноса ввода.");
+                    if (revision<=0) throw new InvalidOperationException("Нет подтверждения переноса ввода.");
                 }
                 await _draft.EnsureCommandAllowedAsync(_events.Lifetime);
             }

@@ -19,7 +19,7 @@ public sealed class ClayDocumentEditorOptions
 
 /// <summary>Строка общего элемента отображения подписей без ссылки на хранилище.</summary>
 public sealed record ClaySignatureRow(int Id,int Actor,int EmployeeFor,DateTime AtUtc,string Text,string ActorName,
-    string ForName,bool Removable,string? Kind=null)
+    string ForName,bool Removable,string? Kind=null,string? RevokeDenial=null)
 {
     /// <summary>Отображать обоих участников.</summary>
     public bool IsDelegated => EmployeeFor!=Actor;
@@ -28,7 +28,7 @@ public sealed record ClaySignatureRow(int Id,int Actor,int EmployeeFor,DateTime 
 /// <summary>Готовое состояние панели. Доступность предоставляет владелец, а не компонент.</summary>
 public sealed record ClaySignaturePanel(ImmutableArray<ClaySignatureRow> History,bool CanSign,bool CanFinish,
     bool Signed,bool Finished,bool HasForm,bool NoRepresentatives,bool Modified,bool Blocked,
-    string? Reason=null);
+    string? SignDenial=null,string? FinishDenial=null);
 
 /// <summary>Строка выбора представляемого сотрудника.</summary>
 public sealed record ClaySigner(int Id,string Name);
@@ -86,11 +86,13 @@ public sealed class ClayDocumentDraftOwner
 {
     /// <summary>Совпадает с экземпляром RAM-регистрации DR-01.</summary>
     public Guid Instance { get; }=Guid.NewGuid();
-    /// <summary>Минимально допустимая ревизия при передаче ввода новой модели.</summary>
-    public long Revision { get; private set; }
+    private long _revision;
+    /// <summary>Допустима только последняя выданная ревизия в живой области.</summary>
+    public long Revision => Interlocked.Read(ref _revision);
 
-    /// <summary>Старое состояние не допускается после выдачи более нового снимка ввода.</summary>
-    public long Advance() => ++Revision;
+    /// <summary>Поздний ответ прежней страницы не должен вытеснить уже защищённую отправку.</summary>
+    public bool TryAdvance(long current) =>
+        Interlocked.CompareExchange(ref _revision,checked(current+1),current)==current;
 }
 
 /// <summary>Контракт презентации для подключения нового экрана без ссылок на типы приложения.</summary>

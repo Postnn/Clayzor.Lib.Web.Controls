@@ -54,7 +54,11 @@ else
                         }
                         else if (state.Conflicted)
                         {
-                            <MudAlert Severity="Severity.Warning">Документ изменился. Ваш ввод сохранён, перезапись заблокирована. Откройте свежие данные в другой вкладке или отмените свои изменения.</MudAlert>
+                            <MudAlert Severity="Severity.Warning">
+                                @(state.Modified || _lateInput
+                                    ? "Документ изменился. Ваш ввод сохранён, перезапись заблокирована. Откройте свежие данные в другой вкладке или отмените свои изменения."
+                                    : "Документ или полномочия изменились, перезапись заблокирована. Нажмите «Обновить», чтобы перечитать документ.")
+                            </MudAlert>
                         }
                         else if (state.ReadFailed)
                         {
@@ -126,7 +130,7 @@ else
             }
             @if (!_ready && !_register && !_loading && !_working && !_cleanup && _page!=null)
             {
-                <ClayToolbarButton Options="_retry" OnClick="RetryAsync" />
+                <ClayToolbarButton Options="_retryDraft" OnClick="RetryAsync" />
             }
             @if (_cleanup)
             {

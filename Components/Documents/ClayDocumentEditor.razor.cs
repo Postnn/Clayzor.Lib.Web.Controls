@@ -31,6 +31,8 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
 
     /// <summary>Уникальный ключ формы и включённые возможности.</summary>
     [Parameter,EditorRequired] public ClayDocumentEditorOptions Options { get; set; }=null!;
+    /// <summary>Только для повторного отображения внутри того же живого редактора. У новой формы свой владелец.</summary>
+    [CascadingParameter(Name=nameof(ClayDocumentDraftOwner))] private ClayDocumentDraftOwner? DraftOwner { get; set; }
     /// <summary>Самостоятельно загружает полный проверенный экземпляр.</summary>
     [Parameter,EditorRequired] public Func<DocumentEntry,CancellationToken,Task<TPage>> LoadAsync { get; set; }=null!;
     /// <summary>Предметные поля между шапкой и описанием.</summary>
@@ -46,6 +48,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
 
     private readonly ClayEntityFormOptions _form=new() { MaxWidth="100%",Class="clay-document-form" };
     private readonly ClayTextAreaOptions _description=new() { Label="Описание документа в архиве",DraftKey="description",Lines=2 };
+    private readonly ClayToolbarButtonOptions _retryDraft=new() { Text="Повторить восстановление",Icon=Icons.Material.Filled.Refresh };
     private readonly ClayToolbarButtonOptions _retry=new() { Text="Обновить",Icon=Icons.Material.Filled.Refresh };
     private readonly ClayToolbarButtonOptions _auto=new() { Text="Заполнить по данным формы",Icon=Icons.Material.Filled.AutoFixHigh };
     private readonly ClayToolbarButtonOptions _editDescription=new() { Text="Изменить описание",Icon=Icons.Material.Filled.Edit };
@@ -58,7 +61,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
     private ClayDocumentEvents _events=null!;
     private ClayDraftRegistration? _draft,_previousDraft;
     private Task _savingDraft=Task.CompletedTask;
-    private ClayDocumentDraftOwner _draftOwner=new();
+    private ClayDocumentDraftOwner _draftOwner=null!;
     private ClayEditorFocusScope? _focus;
     private IDialogReference? _cancel;
     private TPage? _page;
@@ -239,7 +242,8 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
     {
         var generation=++_generation;
         _address=address;
-        _draftOwner=new();
+        // Передать область можно только при первом подключении. Переход на другой адрес начинает новую форму.
+        _draftOwner=generation==1 && DraftOwner!=null ? DraftOwner : new();
         _modal=_closed=_ready=_lateInput=_external=_cleanup=_closing=_working=_register=false;
         _loading=true;
         _page=null;
@@ -331,7 +335,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
             if (!Current(model)) { await registration.DisposeAsync(); return; }
             _draft=registration;
             _events=_events with { Draft=registration };
-            if (registration.Restore.HasDraft)
+            if (registration.IsEnabled && registration.Restore.HasDraft)
             {
                 if (input!=_input || registration.IsEnabled &&
                     (await registration.ReadEditorCloseStateAsync(token)).Revision!=registration.Restore.Revision)
@@ -340,7 +344,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
                 if (!string.IsNullOrEmpty(typed)) await model.RestoreAsync(typed,token);
                 if (!Current(model)) return;
                 if (input!=_input) throw new InvalidOperationException("Ввод изменился во время восстановления.");
-                await registration.ApplyRawAsync(token);
+                if (!model.View.Unknown) await registration.ApplyRawAsync(token);
             }
             if (!Current(model)) return;
             _ready=true;
@@ -352,6 +356,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         }
         catch (Exception ex)
         {
+            if (Current(model) && model.AccessLost(ex)) { await DeniedAsync(model); return; }
             if (Current(model)) Error("Не удалось подготовить черновик. Запись приостановлена.",ex);
         }
     }
@@ -499,6 +504,8 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         ++_generation;
         Navigation.LocationChanged-=LocationChanged;
         Errors.OnChanged-=ErrorChanged;
+        // На той же странице может сразу появиться новое представление с собственной сверкой.
+        ClearOwnError();
         if (_circuit!=null) _circuit.Changed-=ConnectionChanged;
         _life.Cancel();
         _life.Dispose();
