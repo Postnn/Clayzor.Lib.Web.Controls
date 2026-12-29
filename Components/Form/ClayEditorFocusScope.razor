@@ -77,9 +77,10 @@
     private static bool IsFocusInteropFailure(Exception error) =>
         error is JSException or JSDisconnectedException or InvalidOperationException or OperationCanceledException;
 
-    /// <summary>Освобождает клиентскую регистрацию области ввода.</summary>
+    /// <summary>Однократно завершает регистрацию, в том числе при обрыве связи во время закрытия вкладки.</summary>
     public async ValueTask DisposeAsync()
     {
+        if (_disposed) return;
         _disposed = true;
         if (_module is null)
             return;
@@ -97,9 +98,9 @@
                 await module.DisposeAsync();
             }
         }
-        catch (JSDisconnectedException)
+        catch (Exception error) when (error is JSDisconnectedException or OperationCanceledException)
         {
-            // После закрытия circuit клиентская область становится недоступной для interop.
+            // При закрытии вкладки может прерваться и detach, и освобождение модуля.
         }
     }
 }
