@@ -4,6 +4,9 @@ using Clayzor.Lib.Web.Controls.Components.Presence;
 
 namespace Clayzor.Lib.Web.Controls.Components.Documents;
 
+/// <summary>Зарегистрированный типом локальный бланк сохранённой ЭФ.</summary>
+public sealed record ClayDocumentPrintTemplate(string Caption,string RelativePath);
+
 /// <summary>Настройки самостоятельной веб-формы документа.</summary>
 public sealed class ClayDocumentEditorOptions
 {
@@ -17,6 +20,8 @@ public sealed class ClayDocumentEditorOptions
     public string Title { get; set; } = "Документ";
     /// <summary>Разрешённые бизнес-формой поля для входного основания.</summary>
     public IReadOnlyCollection<int> BasisFields { get; set; } = [];
+    /// <summary>Дополнительные бланки в стандартном меню печати. По умолчанию доступны только две основные команды.</summary>
+    public IReadOnlyList<ClayDocumentPrintTemplate> PrintTemplates { get; set; } = [];
 }
 
 /// <summary>Строка общего элемента отображения подписей без ссылки на хранилище.</summary>
@@ -81,7 +86,33 @@ public sealed record ClayDocumentView(int Type,int Id,int Employee,string Title,
 
 /// <summary>События из предметных фрагментов в общую оболочку.</summary>
 public sealed record ClayDocumentEvents(Func<Task> Changed,Func<Task> IndependentlySaved,Action<string?,Exception?> Error,
-    CancellationToken Lifetime,Clayzor.Lib.Web.Controls.Services.ClayDraftRegistration? Draft=null,string? PortalClass=null,Action<bool>? Modal=null);
+    CancellationToken Lifetime,Clayzor.Lib.Web.Controls.Services.ClayDraftRegistration? Draft=null,string? PortalClass=null,Action<bool>? Modal=null)
+{
+    internal Func<long,string[],Task>? Reconcile { get; init; }
+    internal Func<long?>? CurrentInput { get; init; }
+
+    /// <summary>До вопроса о замене значений фиксирует границу ввода этого редактора.</summary>
+    public async Task<long?> InputRevisionAsync()
+    {
+        if (Lifetime.IsCancellationRequested) return null;
+        if (Draft is not {IsEnabled:true} draft || Reconcile==null) return 0;
+        if (CurrentInput?.Invoke() is not long before) return null;
+        try
+        {
+            var state=await draft.ReadEditorScopeAsync("main",Lifetime);
+            return CurrentInput()==before ? state.Revision : null;
+        }
+        catch (Exception ex)
+        {
+            if (!Lifetime.IsCancellationRequested) Error("Не удалось проверить ввод перед заменой.",ex);
+            return null;
+        }
+    }
+
+    /// <summary>Сохраняет модель без заменённого ввода указанных уникальных DraftKey до согласованной ревизии включительно.</summary>
+    public Task ReconcileAsync(long? through,params string[] draftKeys) =>
+        through!=null && Draft is {IsEnabled:true} && draftKeys.Length>0 && Reconcile!=null ? Reconcile(through.Value,draftKeys) : Changed();
+}
 
 /// <summary>Идентичность и последняя ревизия ввода только живого редактора. Не разделяется между вкладками.</summary>
 public sealed class ClayDocumentDraftOwner

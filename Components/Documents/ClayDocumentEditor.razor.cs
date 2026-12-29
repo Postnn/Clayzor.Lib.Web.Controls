@@ -304,7 +304,11 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
                 if (model.AccessLost(failure)) _=DeniedAsync(model);
                 else Error(message,failure);
             },_life.Token,_draft,_root+"-portal",
-            open=>{ if (Current(model)) SetModal(open); });
+            open=>{ if (Current(model)) SetModal(open); })
+        {
+            Reconcile=(through,keys)=>ChangedAsync(model,(through,keys)),
+            CurrentInput=()=>Current(model) && !_closing && _ready && !Unresolved ? _input : null
+        };
         _lateInput=false;
         _register=register;
         _ready=!register;
@@ -379,17 +383,17 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
 
     private void TrackInput(ChangeEventArgs args) => _input++;
 
-    private async Task ChangedAsync(TPage model)
+    private async Task ChangedAsync(TPage model,(long Through,string[] Keys)? accepted=null)
     {
         if (!Current(model) || _closing) return;
         _message=null;
         StateHasChanged();
         if (_draft is not {} draft || !_ready) return;
-        _savingDraft=PersistAsync(_savingDraft,draft,model);
+        _savingDraft=PersistAsync(_savingDraft,draft,model,accepted);
         await _savingDraft;
     }
 
-    private async Task PersistAsync(Task previous,ClayDraftRegistration draft,TPage owner)
+    private async Task PersistAsync(Task previous,ClayDraftRegistration draft,TPage owner,(long Through,string[] Keys)? accepted)
     {
         try
         {
@@ -397,6 +401,28 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
             if (_closing || !Current(owner) || draft!=_draft || !draft.IsEnabled) return;
             // Снимок формируем только после предыдущей записи. Поздний autosave не может затереть запрет повтора.
             var view=owner.View;
+            if (accepted is {} fields && !Unresolved && !_lateInput && view.Unconfirmed==null)
+            {
+                // На той же очереди, что и обычный снимок. Удалять ввод после принятого решения нельзя.
+                var updated=view.Modified ? owner.Draft : null;
+                var sent=_draftOwner.Revision;
+                var input=_input;
+                long stored;
+                try { stored=await draft.ReconcileEditorFieldsAsync("main",fields.Through,fields.Keys,updated,_life.Token); }
+                catch (JSException) when (Current(owner) && !_closing && !Unresolved)
+                {
+                    // Повторяется только доставка того же локального снимка и только при подтверждённом отсутствии
+                    // записи. При потерянном ответе, новой ревизии или вводе остаётся обычная сверка редактора.
+                    var health=await draft.GetHealthAsync(_life.Token);
+                    if (!health.Healthy || health.Revision!=fields.Through || health.PersistedRevision!=fields.Through ||
+                        !Current(owner) || draft!=_draft || _closing || _input!=input || owner.View.Revision!=view.Revision ||
+                        _draftOwner.Revision!=sent || _lateInput || Unresolved) throw;
+                    stored=await draft.ReconcileEditorFieldsAsync("main",fields.Through,fields.Keys,updated,_life.Token);
+                }
+                if (stored<=fields.Through) throw new InvalidOperationException("Не подтверждена замена ввода.");
+                if (updated!=null && Current(owner) && draft==_draft) _draftOwner.Delivered(sent);
+                return;
+            }
             if (!view.Modified && view.Unconfirmed==null && !Unresolved && !_lateInput)
             {
                 var state=await draft.ReadEditorScopeAsync("main",_life.Token);
@@ -479,15 +505,28 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         return ChangedAsync(model);
     }
 
-    private async Task PrintAsync(bool messages)
+    private Task PrintAsync(bool messages) => OpenPrintAsync(messages,null);
+    private Task PrintTemplateAsync(ClayDocumentPrintTemplate template) => OpenPrintAsync(false,template);
+
+    private async Task OpenPrintAsync(bool messages,ClayDocumentPrintTemplate? template)
     {
-        if (_page?.View is not { Id:>0,Signs.HasForm:true } view || _working) return;
+        if (_page?.View is not { Id:>0,Signs.HasForm:true } view || _working ||
+            template!=null && !Options.PrintTemplates.Contains(template)) return;
         try
         {
             var page=_page;
             var zone=await DocumentTime.ClientAsync(JS,_life.Token);
             if (!Current(page) || page.View.Id!=view.Id || page.View.Unknown || !await CheckAccessAsync(page)) return;
-            var url=DocumentEntry.Address(new(Navigation.Uri),view.Id,true,messages,zone);
+            if (!Current(page) || page.View.Id!=view.Id || page.View.Unknown || !page.View.Signs.HasForm) return;
+            var target=new Uri(Navigation.Uri);
+            if (template!=null)
+            {
+                if (!Options.PrintTemplates.Contains(template)) return;
+                target=Navigation.ToAbsoluteUri(template.RelativePath);
+                if (Navigation.ToBaseRelativePath(target.AbsoluteUri)!=template.RelativePath ||
+                    target.Query.Length!=0 || target.Fragment.Length!=0) return;
+            }
+            var url=DocumentEntry.Address(target,view.Id,true,messages,zone);
             if (!await Windows.OpenAsync(url,Options.FormKey+".print",_life.Token))
                 _message="Разрешите открытие окна печати.";
         }

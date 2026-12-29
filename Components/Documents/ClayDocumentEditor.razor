@@ -24,7 +24,7 @@ else
                     SaveBlocked="@(!_ready || _working || state.Busy || state.Blocked || state.CanAttach || !state.Editable && !state.Pending)"
                     ResetBlocked="@state.Unknown" OnCommit="CommitAsync" OnReload="ReloadAsync"
                     OnRefreshNotifications="RefreshAsync" OnEditorCancel="CancelAsync" ReadStateAsync="ReadStateAsync"
-                    OnDocumentAction="ExecuteAsync" OnPrint="PrintAsync"
+                    OnDocumentAction="ExecuteAsync" OnPrint="PrintAsync" OnPrintTemplate="PrintTemplateAsync"
                     DocumentCommands="@(DocumentCommands?.Invoke(model))" />
             }
         </Toolbar>

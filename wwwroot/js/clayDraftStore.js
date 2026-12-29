@@ -1015,6 +1015,29 @@
             await queue(reg);
             return reg.revision;
         },
+        // Только для редактора ЭФ с живым владельцем. Не трогаем чужие поля, другой scope и новый ввод.
+        async reconcileEditorFields(id, scope, through, draftKeys, typedState) {
+            const reg = get(id);
+            validateScope(scope);
+            if (!reg.ramOwner || reg.released || reg.discarded || reg.cancelledScopes[scope] ||
+                !Number.isSafeInteger(through) || through < 0 || through > reg.revision ||
+                !Array.isArray(draftKeys) || !draftKeys.length || draftKeys.some(key => typeof key !== 'string' || !key) ||
+                (typedState !== null && typeof typedState !== 'string') || reg.restoreFailures.has(scope))
+                throw new Error('Не удалось подтвердить замену ввода.');
+            const keys = draftKeys.map(key => `data:${key}:0`);
+            if (keys.some(key => reg.restorePending.has(key)))
+                throw new Error('Сначала восстановите ввод поля.');
+            // До первого await обновляем единую версию. queue повторно снимает состояние при новом вводе.
+            for (const key of keys) {
+                const field = reg.raw[key];
+                if (field && (field.scope || 'main') === scope && field.revision <= through) delete reg.raw[key];
+            }
+            const revision = ++reg.revision;
+            if (typedState === null) delete reg.typedScopes[scope];
+            else reg.typedScopes[scope] = { data: typedState, revision };
+            await queue(reg);
+            return revision;
+        },
         applyRaw,
         async applyPendingRaw(id, scope, notifyInput = true) {
             validateScope(scope);

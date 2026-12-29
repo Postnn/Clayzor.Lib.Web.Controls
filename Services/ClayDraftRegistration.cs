@@ -47,6 +47,9 @@ public sealed class ClayDraftRegistration : IAsyncDisposable
     public Task<long> SaveTypedScopeAsync(string scope, string typedState, CancellationToken cancellationToken = default) =>
         _owner.SaveTypedScopeAsync(RegistrationId, scope, typedState, cancellationToken);
 
+    internal Task<long> ReconcileEditorFieldsAsync(string scope, long through, string[] keys, string? snapshot, CancellationToken token) =>
+        _owner.ReconcileEditorFieldsAsync(RegistrationId, scope, through, keys, snapshot, token);
+
     /// <summary>Ожидает применение raw ввода; ошибки restore наблюдаются вызывающим кодом.</summary>
     public Task ApplyRawAsync(CancellationToken cancellationToken = default) =>
         _owner.ApplyRawAsync(RegistrationId, cancellationToken);

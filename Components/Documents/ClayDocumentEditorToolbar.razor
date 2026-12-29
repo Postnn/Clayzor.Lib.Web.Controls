@@ -11,6 +11,8 @@
     [Parameter] public EventCallback<ClayDocumentAction> OnDocumentAction { get; set; }
     /// <summary>Открытие печатного вида.</summary>
     [Parameter] public EventCallback<bool> OnPrint { get; set; }
+    /// <summary>Печать на дополнительном бланке типа.</summary>
+    [Parameter] public EventCallback<ClayDocumentPrintTemplate> OnPrintTemplate { get; set; }
     /// <summary>Дополнительные команды конкретного документа.</summary>
     [Parameter] public RenderFragment? DocumentCommands { get; set; }
 
@@ -40,6 +42,10 @@
             <ClayMenu Icon="@Icons.Material.Filled.Print" ButtonOptions="_print" Disabled="@(View.Busy || View.Unknown)">
                 <MudMenuItem OnClick="@(() => OnPrint.InvokeAsync(false))">Печатная форма</MudMenuItem>
                 <MudMenuItem OnClick="@(() => OnPrint.InvokeAsync(true))">Печатная форма с сообщениями</MudMenuItem>
+                @foreach (var template in DocumentOptions?.PrintTemplates ?? [])
+                {
+                    <MudMenuItem OnClick="@(() => OnPrintTemplate.InvokeAsync(template))">@template.Caption</MudMenuItem>
+                }
             </ClayMenu>
             @if (DocumentOptions?.ShowDelete==true)
             {

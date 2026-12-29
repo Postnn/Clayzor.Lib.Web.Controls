@@ -275,6 +275,14 @@ public sealed class ClayDraftService(IJSRuntime js, ClayDraftSettings? settings 
         return await js.InvokeAsync<long>("clayDraftStore.saveTypedScope", cancellationToken, registrationId, scope, typedState);
     }
 
+    internal async Task<long> ReconcileEditorFieldsAsync(string registrationId, string scope, long through,
+        string[] keys, string? snapshot, CancellationToken token)
+    {
+        RequireRegistration(registrationId);
+        if (!_enabled) return 0;
+        return await js.InvokeAsync<long>("clayDraftStore.reconcileEditorFields", token, registrationId, scope, through, keys, snapshot);
+    }
+
     /// <summary>Ожидает применение raw ввода текущей регистрации.</summary>
     public Task ApplyRawAsync(CancellationToken cancellationToken = default) =>
         ApplyRawAsync(RequireRegistration().RegistrationId, cancellationToken);
