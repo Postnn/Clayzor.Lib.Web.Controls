@@ -332,7 +332,8 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
         value is string text ? !string.IsNullOrWhiteSpace(text) : value is not null;
 
     /// <summary>
-    /// Отменяет незавершённые операции при освобождении компонента.
+    /// Отменяет незавершённые операции. Закрытие вкладки во время снятия JS-обработчиков
+    /// не мешает освобождению ссылки на компонент и его области фокуса.
     /// </summary>
     protected override async ValueTask DisposeAsyncCore()
     {
@@ -341,6 +342,10 @@ public partial class ClaySelect<TItem, TValue> : MudFormComponent<TValue, TValue
         try
         {
             await JS.InvokeVoidAsync("claySelect.unregister", _inputId);
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            // При закрытии вкладки JS-вызов может завершиться отменой до уведомления об отключении.
         }
         catch (Microsoft.JSInterop.JSDisconnectedException)
         {
