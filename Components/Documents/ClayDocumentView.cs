@@ -7,6 +7,8 @@ namespace Clayzor.Lib.Web.Controls.Components.Documents;
 /// <summary>Настройки самостоятельной веб-формы документа.</summary>
 public sealed class ClayDocumentEditorOptions
 {
+    /// <summary>Размещение подписей общих реквизитов документа.</summary>
+    public ClayLabelPlacement HeaderLabelPlacement { get; set; } = ClayLabelPlacement.Above;
     /// <summary>Команду удаления включает явно только поддерживающая её форма.</summary>
     public bool ShowDelete { get; set; }
     /// <summary>Стабильный ключ формы для её собственных черновиков.</summary>

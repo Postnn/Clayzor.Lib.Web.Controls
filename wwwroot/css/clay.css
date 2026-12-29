@@ -4458,7 +4458,34 @@ body {
 .clay-document-period > [data-clay-field="Last"] { flex-basis: 12rem; }
 .clay-document-period .clay-field-control { max-width: var(--clay-date-width); }
 .clay-document-period .clay-field-label { white-space: normal; overflow-wrap: anywhere; }
+/* Единая колонка ввода для небольших форм с подписями слева. */
+.clay-document-header--stacked,
+.clay-document-fields--compact,
+.clay-document-fields--compact + .clay-document-description {
+    --clay-field-label-width: calc(17 * var(--clay-font-size));
+    --clay-document-indent: calc(var(--clay-field-label-width) + var(--clay-field-label-gap));
+    max-inline-size: calc(var(--clay-document-indent) + 24rem);
+}
+.clay-document-header--stacked,
+.clay-document-fields--compact .clay-document-period {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+}
+.clay-document-header--stacked > [data-clay-field="number"] .clay-field-control { max-inline-size: 12.25rem; }
+.clay-document-fields--compact > h2 { text-align: center; font-style: italic; }
+.clay-document-fields--compact .clay-document-period > * { max-width: none; }
+.clay-document-fields--compact .clay-document-period [data-clay-field="Days"] .clay-field-control { max-width: 4rem; }
+@media (min-width: 601px) {
+    .clay-document-header--stacked [data-clay-field="number"] > .d-flex,
+    .clay-document-fields--compact [data-clay-field] > [role="status"],
+    .clay-document-fields--compact [data-clay-field] > [role="alert"] {
+        margin-inline-start: var(--clay-document-indent);
+    }
+}
 .clay-document-inline { display: grid; gap: 8px 12px; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.clay-document-inline--compact { grid-template-columns: minmax(0, 20rem) auto; justify-content: start; }
+.clay-document-inline--compact .clay-field-label { white-space: normal; }
 .clay-document-inline > * { min-width: 0; }
 .clay-document-header, .clay-document-description, .clay-document-section { margin: 4px 0; }
 .clay-document-form .clay-entity-form-toolbar { flex-wrap: wrap; }

@@ -87,7 +87,7 @@ else
                                 @Feedback
                             }
                             <ClayEditorFocusScope @ref="_focus" Label="@state.Title" Ready="_ready" Inert="@(!_ready || _closing || _cleanup)" AdvanceOnEnter="true">
-                                <ClayDocumentHeaderFields Page="model" />
+                                <ClayDocumentHeaderFields Page="model" LabelPlacement="Options.HeaderLabelPlacement" />
                                 @Body(model)
                                 <div class="clay-document-description" data-clay-field="description">
                                     @{

@@ -2,39 +2,43 @@
     var view=Page.View;
     var header=view.Header;
     var original=view.Original;
+    _date.LabelPlacement=_number.LabelPlacement=_name.LabelPlacement=LabelPlacement;
     _date.ReadOnly=!view.Editable || !header.EditDate;
     _number.ReadOnly=!view.Editable || !header.EditNumber || header.Without || header.Generating;
     _number.Placeholder=header.Generating ? "Автоматически" : header.Without ? "Без номера" : "";
     _number.Required=!header.Generating && !header.Without;
     _name.ReadOnly=!view.Editable;
 }
-<div class="clay-document-header">
+<div class="clay-document-header @(LabelPlacement==ClayLabelPlacement.Left ? "clay-document-header--stacked" : null)">
     <div data-clay-field="date" @oninput="DateInput">
         <ClayFieldChange Changed="@(header.Date!=original.Date)" RawBaseline="@(original.Date.ToString(_date.DateFormat))">
             <ClayDatePicker Options="_date" Value="@header.Date.ToDateTime(TimeOnly.MinValue)" ValueChanged="DateChanged" />
         </ClayFieldChange>
     </div>
-    <div data-clay-field="number">
-        <ClayFieldChange Changed="@(header.Number!=original.Number || header.Without!=original.Without || header.Generating!=original.Generating)"
-                         RawBaseline="@original.Number">
-            <ClayTextBox Options="_number" Value="@header.Number" ValueChanged="@((string? text)=>UpdateAsync(h=>h with { Number=text??"" }))" />
-        </ClayFieldChange>
-        @if (header.CanGenerate || header.AllowWithout)
-        {
-            <div class="d-flex flex-wrap gap-2">
-                @if (header.CanGenerate)
-                {
-                    <ClayCheckbox State="header.Generating" Disabled="@(!view.Editable)" Label="Присвоить автоматически"
-                                  StateChanged="@((bool? yes)=>NumberAsync(yes==true,false))" />
-                }
-                @if (header.AllowWithout)
-                {
-                    <ClayCheckbox State="header.Without" Disabled="@(!view.Editable)" Label="Без номера"
-                                  StateChanged="@((bool? yes)=>NumberAsync(false,yes==true))" />
-                }
-            </div>
-        }
-    </div>
+    @if (view.Id>0 || header.EditNumber || header.CanGenerate || header.AllowWithout)
+    {
+        <div data-clay-field="number">
+            <ClayFieldChange Changed="@(header.Number!=original.Number || header.Without!=original.Without || header.Generating!=original.Generating)"
+                             RawBaseline="@original.Number">
+                <ClayTextBox Options="_number" Value="@header.Number" ValueChanged="@((string? text)=>UpdateAsync(h=>h with { Number=text??"" }))" />
+            </ClayFieldChange>
+            @if (header.CanGenerate || header.AllowWithout)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @if (header.CanGenerate)
+                    {
+                        <ClayCheckbox State="header.Generating" Disabled="@(!view.Editable)" Label="Присвоить автоматически"
+                                      StateChanged="@((bool? yes)=>NumberAsync(yes==true,false))" />
+                    }
+                    @if (header.AllowWithout)
+                    {
+                        <ClayCheckbox State="header.Without" Disabled="@(!view.Editable)" Label="Без номера"
+                                      StateChanged="@((bool? yes)=>NumberAsync(false,yes==true))" />
+                    }
+                </div>
+            }
+        </div>
+    }
     @if (header.ShowName)
     {
         <div data-clay-field="name">
@@ -48,6 +52,8 @@
 @code {
     /// <summary>Открытый экземпляр. Значения и выставленные признаки не дают новых прав.</summary>
     [Parameter,EditorRequired] public IClayDocumentPage Page { get; set; }=null!;
+    /// <summary>Положение подписей даты, номера и названия.</summary>
+    [Parameter] public ClayLabelPlacement LabelPlacement { get; set; } = ClayLabelPlacement.Above;
     [CascadingParameter] private ClayDocumentEvents Events { get; set; }=null!;
     private readonly ClayDatePickerOptions _date=new() { Label="Дата документа",Required=true,DraftKey="date",Clearable=false };
     private readonly ClayTextBoxOptions _number=new() { Label="Номер документа",DraftKey="number",MaxLength=50 };
