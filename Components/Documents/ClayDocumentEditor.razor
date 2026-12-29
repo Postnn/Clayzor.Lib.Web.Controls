@@ -54,10 +54,11 @@ else
                         }
                         else if (state.Conflicted)
                         {
-                            <MudAlert Severity="Severity.Warning">
+                            <MudAlert Severity="Severity.Warning" role="alert">
+                                @(_message??"Документ или полномочия изменились.")
                                 @(state.Modified || _lateInput
-                                    ? "Документ изменился. Ваш ввод сохранён, перезапись заблокирована. Откройте свежие данные в другой вкладке или отмените свои изменения."
-                                    : "Документ или полномочия изменились, перезапись заблокирована. Нажмите «Обновить», чтобы перечитать документ.")
+                                    ? "Ваш ввод сохранён, перезапись заблокирована. Откройте свежие данные в другой вкладке или отмените свои изменения."
+                                    : "До обновления перезапись заблокирована. Нажмите «Обновить», чтобы перечитать документ.")
                             </MudAlert>
                         }
                         else if (state.ReadFailed)
@@ -80,7 +81,10 @@ else
                         {
                             <MudAlert Severity="Severity.Warning">Электронная форма №@state.Id сохранена. Проверьте незаписанные строки перед продолжением.</MudAlert>
                         }
-                        @Feedback
+                        @if (!state.Conflicted || state.Unknown)
+                        {
+                            @Feedback
+                        }
                         <ClayEditorFocusScope @ref="_focus" Label="@state.Title" Ready="_ready" Inert="@(!_ready || _closing || _cleanup)" AdvanceOnEnter="true">
                             <ClayDocumentHeaderFields Page="model" />
                             @Body(model)
