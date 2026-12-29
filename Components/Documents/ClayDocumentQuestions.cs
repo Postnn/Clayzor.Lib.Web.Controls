@@ -6,8 +6,11 @@ using MudBlazor.Extensions.Options;
 namespace Clayzor.Lib.Web.Controls.Components.Documents;
 
 /// <summary>Только визуальные решения. Подтверждение не выдаёт прав и не вызывает запись.</summary>
-public sealed class ClayDocumentQuestions(IDialogService dialogs,bool editing,Func<int,Task>? keyAccepted=null,Action<bool>? modal=null)
+public sealed class ClayDocumentQuestions(IDialogService dialogs,bool editing,Func<int,Task>? keyAccepted=null,Action<bool>? modal=null,TimeZoneInfo? zone=null)
 {
+    /// <summary>Момент подтверждаемого события в той же зоне, что и история.</summary>
+    public string EventTime(DateTime utc) => DocumentTime.Display(utc,zone);
+
     /// <summary>Общие параметры диалогов документа. При отключённой анимации не оставлять
     /// запоздалый проход MudEx по полям автофокуса после возврата в форму.</summary>
     public static DialogOptionsEx Options(bool closeButton=true,bool editorCancel=false) => new()
@@ -35,6 +38,13 @@ public sealed class ClayDocumentQuestions(IDialogService dialogs,bool editing,Fu
             return await dialog.Result is { Canceled:false,Data:true } && !ct.IsCancellationRequested;
         }
         finally { modal?.Invoke(false); }
+    }
+
+    /// <summary>Выбор значения действующей карточки или собственного ввода до подтверждения присоединения.</summary>
+    public async Task<bool?> ChooseValueAsync(ClayDocumentDifference difference,CancellationToken ct)
+    {
+        var selected=await AskAsync(new DialogParameters { [nameof(ClayDocumentChoiceDialog.Difference)]=difference },ct);
+        return selected switch { 0=>false, 1 when difference.MayTransfer=>true, _=>null };
     }
 
     /// <summary>Показывает только переданных кандидатов, сохраняя различие между отменой и созданием.</summary>

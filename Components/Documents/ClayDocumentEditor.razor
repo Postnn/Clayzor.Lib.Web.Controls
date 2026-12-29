@@ -33,10 +33,21 @@ else
             {
                 <CascadingValue @key="model" Value="_events">
                     <div class="clay-document" inert="@_modal" id="@_root" data-draft-scope="main" data-document-ready="@(_ready?"yes":"no")" @oninput="TrackInput">
-                        <ClayDocumentTitle DocumentId="state.Id" Text="@state.Title" />
+                        <header class="clay-document-heading">
+                            <ClayDocumentTitle DocumentId="state.Id" Text="@state.Title" />
+                            <ClayDocumentSignatures Panel="state.Signs" Busy="@(!_ready || _working || state.Busy)"
+                                                OnExecute="ExecuteAsync" OnEmployee="OnEmployee" />
+                        </header>
                         @if (state.Unknown)
                         {
-                            <MudAlert Severity="Severity.Error">Исход операции неизвестен. Не повторяйте запись. Сохраните ввод до сверки.</MudAlert>
+                            <MudAlert Severity="Severity.Error">@(state.Unconfirmed??"Исход операции неизвестен.") Не повторяйте запись до сверки.</MudAlert>
+                            @if (model.UnconfirmedInput.ToArray() is { Length:>0 } evidence)
+                            {
+                                <details class="clay-document-retained">
+                                    <summary>Введённые значения для сверки</summary>
+                                    @foreach (var value in evidence) { <div>@value</div> }
+                                </details>
+                            }
                         }
                         else if (state.Conflicted)
                         {
@@ -63,15 +74,13 @@ else
                             <MudAlert Severity="Severity.Warning">Электронная форма №@state.Id сохранена. Проверьте незаписанные строки перед продолжением.</MudAlert>
                         }
                         @Feedback
-                        <ClayDocumentSignatures Panel="state.Signs" Busy="@(!_ready || _working || state.Busy)"
-                                                OnExecute="ExecuteAsync" OnEmployee="OnEmployee" />
                         <ClayEditorFocusScope @ref="_focus" Label="@state.Title" Ready="_ready" Inert="@(!_ready || _closing || _cleanup)" AdvanceOnEnter="true">
                             <ClayDocumentHeaderFields Page="model" />
                             @Body(model)
                             <div class="clay-document-description" data-clay-field="description">
                                 @{
                                     var value=state.DescriptionEdit??state.Header.Description;
-                                    _description.ReadOnly=!state.Editable && state.DescriptionEdit==null || state.Blocked;
+                                    _description.ReadOnly=state.DescriptionLocked || !state.Editable && state.DescriptionEdit==null || state.Blocked;
                                 }
                                 <ClayFieldChange Changed="@(value!=state.Original.Description)" RawBaseline="@state.Original.Description">
                                     <ClayTextArea Value="@value" ValueChanged="@((string? text)=>DescribeAsync(model,text))" Options="_description" />
@@ -81,7 +90,7 @@ else
                                     {
                                         <MudText Color="Color.Error" role="alert">В описании @value.Length символов. Допускается не больше 500.</MudText>
                                     }
-                                    @if (state.SupportsAutomaticDescription && state.Editable && state.ManualDescription)
+                                    @if (state.SupportsAutomaticDescription && !state.DescriptionLocked && state.Editable && state.ManualDescription)
                                     {
                                         <ClayToolbarButton Options="_auto" OnClick="AutomaticAsync" Disabled="@(_working || state.Busy)" />
                                     }
@@ -122,7 +131,7 @@ else
             }
         </ChildContent>
         <Footer>
-            @if (model?.Presence is {} target)
+            @if (Presence(model) is {} target)
             {
                 <ClayPresencePanel Target="target" />
             }

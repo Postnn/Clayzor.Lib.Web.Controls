@@ -20,7 +20,7 @@
         </header>
         @if (ShowArchive)
         {
-            <ClayDocumentSignatures Panel="View.Signs" Print="true" />
+            <ClayDocumentSignatures Panel="View.Signs" Print="true" ClientZone="ClientZone" />
         }
         @ChildContent
         @if (ShowArchive && View.Header.Description.Length>0)
@@ -42,7 +42,7 @@
                             <strong>@entry.Sender</strong>
                             @if (entry.SentUtc.HasValue)
                             {
-                                <time>@DateTime.SpecifyKind(entry.SentUtc.Value,DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm")</time>
+                                <time datetime="@DateTime.SpecifyKind(entry.SentUtc.Value,DateTimeKind.Utc).ToString("O")">@DocumentTime.Display(entry.SentUtc.Value,ClientZone)</time>
                             }
                         </div>
                         @if (entry.Recipients.Length>0)
@@ -61,6 +61,8 @@
 @code {
     /// <summary>Только принятая сервером электронная форма с постоянным ключом.</summary>
     [Parameter,EditorRequired] public ClayDocumentView View { get; set; }=null!;
+    /// <summary>Зона из адреса печати или явное UTC, если печать открыта без данных браузера.</summary>
+    [Parameter] public TimeZoneInfo? ClientZone { get; set; }
     /// <summary>Печатное тело без редакторов или сценариев.</summary>
     [Parameter,EditorRequired] public RenderFragment? ChildContent { get; set; }
     /// <summary>Статические таблицы в оговорённом порядке.</summary>

@@ -19,7 +19,7 @@ public sealed class ClayDocumentEditorOptions
 
 /// <summary>Строка общего элемента отображения подписей без ссылки на хранилище.</summary>
 public sealed record ClaySignatureRow(int Id,int Actor,int EmployeeFor,DateTime AtUtc,string Text,string ActorName,
-    string ForName,bool Removable)
+    string ForName,bool Removable,string? Kind=null)
 {
     /// <summary>Отображать обоих участников.</summary>
     public bool IsDelegated => EmployeeFor!=Actor;
@@ -27,10 +27,14 @@ public sealed record ClaySignatureRow(int Id,int Actor,int EmployeeFor,DateTime 
 
 /// <summary>Готовое состояние панели. Доступность предоставляет владелец, а не компонент.</summary>
 public sealed record ClaySignaturePanel(ImmutableArray<ClaySignatureRow> History,bool CanSign,bool CanFinish,
-    bool Signed,bool Finished,bool HasForm,bool NoRepresentatives,bool Modified,bool Blocked);
+    bool Signed,bool Finished,bool HasForm,bool NoRepresentatives,bool Modified,bool Blocked,
+    string? Reason=null);
 
 /// <summary>Строка выбора представляемого сотрудника.</summary>
 public sealed record ClaySigner(int Id,string Name);
+
+/// <summary>Значения одного реквизита для осознанного выбора до записи в существующую карточку.</summary>
+public sealed record ClayDocumentDifference(int Id,string Field,string Entered,string Archived,bool MayTransfer);
 
 /// <summary>Доступный вариант для диалога похожих документов.</summary>
 public sealed record ClaySimilarCard(int Id,string Caption,bool CanAttach);
@@ -71,11 +75,23 @@ public sealed record ClayDocumentView(int Type,int Id,int Employee,string Title,
     ClayDocumentHeader Original,ClaySignaturePanel Signs,ClayChangeInfo? Audit,long Revision,
     bool Modified,bool Editable,bool Busy,bool Blocked,bool Unknown,bool Conflicted,bool ReadFailed,
     bool CanAttach,bool CanDelete,bool IndependentChanges,bool EditDescription,string? DescriptionEdit,
-    bool Pending,string? Validation,bool SupportsAutomaticDescription=false,bool ManualDescription=false,string? FirstProblem=null);
+    bool Pending,string? Validation,bool SupportsAutomaticDescription=false,bool ManualDescription=false,string? FirstProblem=null,string? Unconfirmed=null,bool DescriptionLocked=false);
 
 /// <summary>События из предметных фрагментов в общую оболочку.</summary>
 public sealed record ClayDocumentEvents(Func<Task> Changed,Func<Task> IndependentlySaved,Action<string?,Exception?> Error,
     CancellationToken Lifetime,Clayzor.Lib.Web.Controls.Services.ClayDraftRegistration? Draft=null,string? PortalClass=null,Action<bool>? Modal=null);
+
+/// <summary>Идентичность и последняя ревизия ввода только живого редактора. Не разделяется между вкладками.</summary>
+public sealed class ClayDocumentDraftOwner
+{
+    /// <summary>Совпадает с экземпляром RAM-регистрации DR-01.</summary>
+    public Guid Instance { get; }=Guid.NewGuid();
+    /// <summary>Минимально допустимая ревизия при передаче ввода новой модели.</summary>
+    public long Revision { get; private set; }
+
+    /// <summary>Старое состояние не допускается после выдачи более нового снимка ввода.</summary>
+    public long Advance() => ++Revision;
+}
 
 /// <summary>Контракт презентации для подключения нового экрана без ссылок на типы приложения.</summary>
 public interface IClayDocumentPage
@@ -86,6 +102,21 @@ public interface IClayDocumentPage
     ClayPresenceTarget? Presence { get; }
     /// <summary>Снимок пользовательского ввода. Не включает права, решения и историю.</summary>
     string Draft { get; }
+    /// <summary>Локальные значения для визуальной сверки при неизвестном результате записи.</summary>
+    IEnumerable<string> UnconfirmedInput { get; }
+
+    /// <summary>Связывает ввод с конкретным экземпляром и подтверждением сохранности непосредственно перед командой.</summary>
+    void AttachDraft(ClayDocumentDraftOwner owner,Func<CancellationToken,Task> protect);
+
+    /// <summary>Проверяет доступ к прежней цели без принятия новой модели.</summary>
+    Task<bool> CheckAccessAsync(CancellationToken ct);
+
+    /// <summary>Причина ошибки указывает именно на смену субъекта или потерю чтения.</summary>
+    bool AccessLost(Exception? error);
+
+    /// <summary>Запрет действий старой модели при снятии с экрана.</summary>
+    void RevokeAccess();
+
     /// <summary>Применяет ранее сохранённый ввод после подтверждения доступа.</summary>
     Task RestoreAsync(string draft,CancellationToken ct);
     /// <summary>Принимает редактируемые поля заголовка.</summary>

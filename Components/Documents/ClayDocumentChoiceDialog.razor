@@ -1,8 +1,25 @@
 <MudDialog Class="clay-dialog--narrow" DefaultFocus="DefaultFocus.LastChild">
-    <TitleContent>@(Representatives.Length>0 ? "Подпись электронной формы" : "Похожие документы")</TitleContent>
+    <TitleContent>@(Difference!=null ? $"Карточка №{Difference.Id}. {Difference.Field}" : Representatives.Length>0 ? "Подпись электронной формы" : "Похожие документы")</TitleContent>
     <DialogContent>
         <ClayErrorBar InDialog="true" />
-        @if (Representatives.Length>0)
+        @if (Difference is {} diff)
+        {
+            <div class="clay-document-compare">
+                <strong>В карточке</strong>
+                <p>@ValueText(diff.Archived)</p>
+                <strong>Введено в форме</strong>
+                <p>@ValueText(diff.Entered)</p>
+                @if (diff.MayTransfer)
+                {
+                    <ClayRadioGroup TValue="int?" Items="_choices" Value="_id" ValueChanged="@((int? choice)=>_id=choice)" />
+                }
+                else
+                {
+                    <MudText>Изменение недоступно. При продолжении останется значение карточки.</MudText>
+                }
+            </div>
+        }
+        else if (Representatives.Length>0)
         {
             <ClayDropDownList TItem="ClaySigner" TValue="int?" Items="Representatives" Options="_for"
                               Value="_id" ValueChanged="@((int? id)=>_id=id)" ValueSelector="@(x=>(int?)x.Id)" TextSelector="@(x=>x.Name)" />
@@ -10,6 +27,10 @@
         else
         {
             <MudText>Проверьте найденные карточки. Добавление формы доступно только к разрешённой пустой карточке.</MudText>
+            @if (!Editing && !Candidates.Any(x=>x.CanAttach))
+            {
+                <MudText>Нет подходящей карточки. Изменённые связи и позиции не переносятся.</MudText>
+            }
             @foreach (var candidate in Candidates)
             {
                 <div @key="candidate.Id" class="d-flex align-center gap-2">
@@ -21,11 +42,11 @@
         }
     </DialogContent>
     <DialogActions>
-        <ClayDialogActions OnConfirm="Accept" ShowConfirm="@(Representatives.Length>0 || Candidates.Any(x=>x.CanAttach))"
-                           ConfirmText="@(Representatives.Length>0?"OK":"Добавить к выбранной карточке")"
+        <ClayDialogActions OnConfirm="Accept" ShowConfirm="@(Difference!=null || Representatives.Length>0 || Candidates.Any(x=>x.CanAttach))"
+                           ConfirmText="@(Difference!=null || Representatives.Length>0?"OK":"Добавить к выбранной карточке")"
                            ConfirmDisabled="@(_id==null)" OnCancel="Cancel">
             <Leading>
-                @if (Representatives.Length==0)
+                @if (Difference==null && Representatives.Length==0)
                 {
                     <ClayToolbarButton Options="_new" OnClick="Separate" />
                 }
@@ -42,18 +63,25 @@
     [Parameter] public ImmutableArray<ClaySigner> Representatives { get; set; }=[];
     /// <summary>Для сохранённой ЭФ подтверждается продолжение без переноса на другой ключ.</summary>
     [Parameter] public bool Editing { get; set; }
+    /// <summary>При сравнении значений форма не создаёт новый документ.</summary>
+    [Parameter] public ClayDocumentDifference? Difference { get; set; }
+    private static readonly ClayRadioOption<int?>[] _choices=[new(0,"Оставить значение карточки"),new(1,"Перенести введённое значение")];
+    private static string ValueText(string value) => value.Length==0 ? "Не заполнено" : value;
     private int? _id;
     private readonly ClayDropDownListOptions _for=new() { Label="Подписать за сотрудника",Required=true };
     private readonly ClayToolbarButtonOptions _new=new() { Text="Создать новый",Icon=Icons.Material.Filled.Add };
     /// <inheritdoc/>
     protected override void OnInitialized()
     {
+        if (Difference is { MayTransfer:false }) _id=0;
         if (Representatives.Length==1) _id=Representatives[0].Id;
         if (Editing) { _new.Text="Продолжить"; _new.Icon=Icons.Material.Filled.Check; }
     }
     private void Accept()
     {
-        if (_id is int id && (Representatives.Any(x=>x.Id==id) || Candidates.Any(x=>x.Id==id && x.CanAttach)))
+        if (_id is not int id) return;
+        if (Difference!=null ? id==0 || id==1 && Difference.MayTransfer :
+            Representatives.Any(x=>x.Id==id) || Candidates.Any(x=>x.Id==id && x.CanAttach))
             Dialog.Close(DialogResult.Ok(id));
     }
     private void Separate() => Dialog.Close(DialogResult.Ok(0));

@@ -45,6 +45,7 @@ public partial class ClayDocumentEditor<TPage>
         if (_page is not {} owner || _working || _disposed) return;
         try
         {
+            if (!await CheckAccessAsync(owner) || owner.View.Unknown) return;
             await owner.ValidateAsync(_events.Lifetime);
             if (!Current(owner)) return;
             _message=null;
@@ -69,11 +70,15 @@ public partial class ClayDocumentEditor<TPage>
         var token=_life.Token;
         try
         {
+            if (!await CheckAccessAsync(owner) || ticket!=_reading) return;
             var fresh=await LoadAsync(_entry,token);
             if (!Current(owner) || ticket!=_reading || _working) return;
             var before=owner.View;
             if (fresh.View.Id!=before.Id || fresh.View.Type!=before.Type || fresh.View.Employee!=before.Employee)
-                throw new InvalidOperationException("Сменился контекст чтения документа.");
+            {
+                await DeniedAsync(owner);
+                return;
+            }
             var current=await ReadStateAsync();
             if (!Current(owner) || ticket!=_reading || _working) return;
             if (state!=current || before.Busy || owner.View.Busy || fromOther && (current?.Modified==true || before.DescriptionEdit!=null))
@@ -96,7 +101,7 @@ public partial class ClayDocumentEditor<TPage>
         catch (Exception ex)
         {
             if (!Current(owner) || token.IsCancellationRequested || ticket!=_reading) return;
-            if (fromOther) owner.Conflict();
+            if (owner.AccessLost(ex)) { await DeniedAsync(owner); return; }
             Error("Не удалось перечитать документ. Ввод сохранён.",ex);
         }
         finally { if (!_disposed) StateHasChanged(); }
@@ -145,14 +150,17 @@ public partial class ClayDocumentEditor<TPage>
             var baseline=await draft.ReadEditorCloseStateAsync(token);
             if (!Current(owner) || initial.Revision!=owner.View.Revision || input!=_input) return;
             _transferRevision=baseline.Revision;
+            var zone=action.Command==ClayDocumentCommand.Revoke ? await DocumentTime.ClientAsync(JS,token) : null;
+            if (!Current(owner) || initial.Revision!=owner.View.Revision || input!=_input) return;
             var result=await owner.ExecuteAsync(action,new ClayDocumentQuestions(Dialogs,initial.Id>0,async key=>
             {
                 if (!Current(owner) || owner.View.Id!=key) throw new OperationCanceledException();
                 await AdoptAddressAsync(owner,owner.View);
                 if (Current(owner)) StateHasChanged();
                 if (_cleanup) throw new InvalidOperationException("Продолжение после ошибки черновика запрещено.");
-            },SetModal),token);
+            },open=>{ if (Current(owner)) SetModal(open); },zone),token);
             if (!Current(owner)) return;
+            if (owner.AccessLost(result.Failure)) { await DeniedAsync(owner); return; }
             var accepted=owner.View;
             changed=result.Changed;
             var late=accepted.Revision!=initial.Revision || _input!=input;
@@ -170,7 +178,7 @@ public partial class ClayDocumentEditor<TPage>
                 if (changed && (_input!=input || late) && !owner.View.Modified) _lateInput=true;
                 await ChangedAsync(owner);
                 if (!Current(owner)) return;
-                _message=result.Failure==null ? result.Message : null;
+                _message=owner.View.Unknown ? null : result.Failure==null || result.Changed ? result.Message : null;
                 if (_message==null && _lateInput) _message="После сохранения поступил новый ввод. Проверьте поля.";
                 if (owner.View.FirstProblem is { } path)
                     await JS.InvokeVoidAsync("clayDialogResult.focus",token,path);
@@ -181,26 +189,30 @@ public partial class ClayDocumentEditor<TPage>
             {
                 var closing=await _draft!.ReadEditorCloseStateAsync(token);
                 if (!Current(owner) || _input!=input || owner.View.Modified ||
-                    draft==_draft && closing.Revision!=baseline.Revision) return;
+                    draft==_draft && closing.Revision!=_transferRevision) return;
                 await CloseAsync(owner,closing.Revision);
                 return;
             }
             if (action.Command==ClayDocumentCommand.Description)
             {
-                if (draft==_draft && !await ClearMainAsync(draft,baseline.Revision,token)) return;
+                if (draft==_draft && !await ClearMainAsync(draft,_transferRevision,token)) return;
                 ClearOwnError();
                 Notice.Add("Описание сохранено.",Severity.Success);
                 return;
             }
             var acceptedDraft=await _draft!.ReadEditorCloseStateAsync(token);
             if (!Current(owner) || owner.View.Modified || _input!=input ||
-                draft==_draft && acceptedDraft.Revision!=baseline.Revision) return;
+                draft==_draft && acceptedDraft.Revision!=_transferRevision) return;
             var fresh=await LoadAsync(_entry!,token);
             if (!Current(owner) || _input!=input || owner.View.Modified) return;
             if (accepted.Id!=fresh.View.Id || accepted.Employee!=fresh.View.Employee || accepted.Type!=fresh.View.Type)
-                throw new InvalidOperationException("Получены сведения другой карточки.");
+            {
+                await DeniedAsync(owner);
+                return;
+            }
             if (!await ClearMainAsync(_draft,acceptedDraft.Revision,token) ||
                 !Current(owner) || _input!=input || owner.View.Modified) return;
+            _working=false;
             Bind(fresh,false);
             Notice.Add(result.Message??(action.Command switch
             {
@@ -213,12 +225,13 @@ public partial class ClayDocumentEditor<TPage>
         catch (Exception ex)
         {
             if (!Current(owner)) return;
+            if (owner.AccessLost(ex)) { await DeniedAsync(owner); return; }
             if (changed && !_cleanup) owner.ReadFailed();
             Error(changed ? "Запись выполнена. Не удалось завершить обновление формы." : "Не удалось выполнить команду.",ex);
         }
         finally
         {
-            _working=false;
+            if (Current(owner) || _page==null || _closed) _working=false;
             if (!_disposed && !_closed)
             {
                 StateHasChanged();

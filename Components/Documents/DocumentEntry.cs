@@ -8,6 +8,9 @@ namespace Clayzor.Lib.Web.Controls.Components.Documents;
 /// <summary>Однозначно разобранный адрес формы без полномочий и команды записи.</summary>
 public sealed record DocumentEntry(int Id,bool Print,int? BasisId=null,int? BasisField=null,bool Messages=false)
 {
+    /// <summary>Только для форматирования событий, не участвует в выборе документа и полномочий.</summary>
+    public TimeZoneInfo? ClientZone { get; init; }
+
     /// <summary>Копирование не входит в стандартный контракт. Основание принимается только для объявленного поля.</summary>
     public static DocumentEntry Parse(Uri address,IReadOnlyCollection<int>? bases=null)
     {
@@ -24,7 +27,11 @@ public sealed record DocumentEntry(int Id,bool Print,int? BasisId=null,int? Basi
         var id=Key("Id");
         var print=string.Equals(query.GetValueOrDefault("prn"),"yes",StringComparison.OrdinalIgnoreCase);
         if (print && id==0) throw new FormatException("Для печати нужен код сохранённого документа.");
-        if (!query.ContainsKey("docID") && !query.ContainsKey("fieldID")) return new(id,print,Messages:print && string.Equals(query.GetValueOrDefault("msg"),"yes",StringComparison.OrdinalIgnoreCase));
+        if (!query.ContainsKey("docID") && !query.ContainsKey("fieldID"))
+            return new(id,print,Messages:print && string.Equals(query.GetValueOrDefault("msg"),"yes",StringComparison.OrdinalIgnoreCase))
+            {
+                ClientZone=print ? DocumentTime.Resolve(ClayPageQuery.Parse(address,"tz").GetValueOrDefault("tz").ToString()) : null
+            };
         var basis=Key("docID");
         var field=Key("fieldID");
         if (id!=0 || basis<=0 || field<=0 || bases?.Contains(field)!=true)
@@ -33,14 +40,19 @@ public sealed record DocumentEntry(int Id,bool Print,int? BasisId=null,int? Basi
     }
 
     /// <summary>Меняет ключ один раз с сохранением контекста и виртуального каталога приложения.</summary>
-    public static string Address(Uri current,int id,bool print=false,bool messages=false)
+    public static string Address(Uri current,int id,bool print=false,bool messages=false,TimeZoneInfo? zone=null)
     {
         if (id<=0) throw new FormatException("Не получен постоянный ключ.");
         var context=QueryHelpers.ParseQuery(current.Query)
-            .Where(x=>!new[]{"id","prn","msg","docID","fieldID","CopyId","CopyDoc"}.Contains(x.Key,StringComparer.OrdinalIgnoreCase))
+            .Where(x=>!new[]{"id","prn","msg","tz","docID","fieldID","CopyId","CopyDoc"}.Contains(x.Key,StringComparer.OrdinalIgnoreCase))
             .SelectMany(x=>x.Value.Select(v=>new KeyValuePair<string,string?>(x.Key,v)))
             .Append(new("Id",id.ToString(CultureInfo.InvariantCulture)));
         if (print) context=context.Append(new("prn","yes"));
+        if (print && zone!=null)
+        {
+            var name=TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id,out var iana) ? iana : zone.Id;
+            context=context.Append(new("tz",name));
+        }
         if (print && messages) context=context.Append(new("msg","yes"));
         return QueryHelpers.AddQueryString(current.GetLeftPart(UriPartial.Path),context);
     }

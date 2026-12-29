@@ -17,6 +17,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
 {
     [Inject] private IServiceProvider Services { get; set; }=null!;
     private ClayPresenceCircuit? _circuit;
+    private ClayPresenceTarget? _watched,_target;
     private bool _receiving;
 
     [Inject] private NavigationManager Navigation { get; set; }=null!;
@@ -43,7 +44,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
     /// <summary>Обработчик перехода из истории подписей.</summary>
     [Parameter] public EventCallback<int> OnEmployee { get; set; }
 
-    private readonly ClayEntityFormOptions _form=new() { MaxWidth="1100px",Class="clay-document-form" };
+    private readonly ClayEntityFormOptions _form=new() { MaxWidth="100%",Class="clay-document-form" };
     private readonly ClayTextAreaOptions _description=new() { Label="Описание документа в архиве",DraftKey="description",Lines=2 };
     private readonly ClayToolbarButtonOptions _retry=new() { Text="Обновить",Icon=Icons.Material.Filled.Refresh };
     private readonly ClayToolbarButtonOptions _auto=new() { Text="Заполнить по данным формы",Icon=Icons.Material.Filled.AutoFixHigh };
@@ -57,6 +58,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
     private ClayDocumentEvents _events=null!;
     private ClayDraftRegistration? _draft,_previousDraft;
     private Task _savingDraft=Task.CompletedTask;
+    private ClayDocumentDraftOwner _draftOwner=new();
     private ClayEditorFocusScope? _focus;
     private IDialogReference? _cancel;
     private TPage? _page;
@@ -112,7 +114,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
             return;
         }
         if (_external && _ready && !_working && !_closing && !_cleanup && !_receiving &&
-            _circuit?.Connected!=false && _page is {} target && !target.View.Unknown && !target.View.Busy)
+            _circuit?.Connected!=false && _page is {} target && !target.View.Unknown && !target.View.Busy && !_modal)
         {
             _external=false;
             _receiving=true;
@@ -127,22 +129,104 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
 
     private void ConnectionChanged()
     {
-        if (!_disposed && _circuit?.Connected==true && _page is {} owner && owner.View.Id>0)
+        if (!_disposed && _circuit?.Connected==true && _page is {} owner)
             _=RequestRefreshAsync(owner);
     }
 
-    // Сигнал не дожидается ответа БД, DOM или JS другого пользователя.
-    private Task RequestRefreshAsync(TPage owner) => InvokeAsync(()=>
+    // Потеря видимости важнее открытого вопроса, запрета повтора и неподтверждённого ввода.
+    private Task RequestRefreshAsync(TPage owner)
     {
-        if (!Current(owner) || owner.View.Unknown) return;
-        _external=true;
-        if (_circuit?.Connected!=false) StateHasChanged();
-    });
+        _=InvokeAsync(async ()=>
+        {
+            if (!Current(owner)) return;
+            if (!await CheckAccessAsync(owner)) return;
+            if (!Current(owner) || owner.View.Unknown || owner.View.Id==0) return;
+            _external=true;
+            if (_circuit?.Connected!=false) StateHasChanged();
+        });
+        return Task.CompletedTask;
+    }
+
+    private ClayPresenceTarget? Presence(TPage? model)
+    {
+        if (model==null || model.Presence is not {} target) return _watched=_target=null;
+        if (_target==target) return _watched;
+        _target=target;
+        return _watched=new(target.Key,async (principal,ct)=>
+        {
+            ClayPresenceAccess? access;
+            try { access=await target.AuthorizeAsync(principal,ct); }
+            catch (Exception ex) when (model.AccessLost(ex)) { access=null; }
+            if (access==null && !ct.IsCancellationRequested)
+                await InvokeAsync(async ()=>
+                {
+                    if (_target==target && Current(model) && !ct.IsCancellationRequested) await DeniedAsync(model);
+                });
+            return access;
+        });
+    }
+
+    private async Task<bool> CheckAccessAsync(TPage model)
+    {
+        if (!Current(model)) return false;
+        var token=_life.Token;
+        try
+        {
+            var visible=await model.CheckAccessAsync(token);
+            if (!Current(model) || token.IsCancellationRequested) return false;
+            if (visible) return true;
+            await DeniedAsync(model);
+        }
+        catch (Exception ex) when (Current(model) && !token.IsCancellationRequested)
+        {
+            if (model.AccessLost(ex)) await DeniedAsync(model);
+            else Error("Не удалось проверить доступ. Ввод сохранён.",ex);
+        }
+        catch (Exception) when (!Current(model) || token.IsCancellationRequested) { }
+        return false;
+    }
+
+    private async Task DeniedAsync(TPage model)
+    {
+        if (!Current(model)) return;
+        ++_generation;
+        ++_reading;
+        model.RevokeAccess();
+        _target=_watched=null;
+        Unsubscribe();
+        _page=null;
+        _entry=null;
+        _ready=_register=_working=_external=_lateInput=_modal=_cleanup=_closing=_loading=false;
+        var draft=_draft;
+        var previousDraft=_previousDraft;
+        _draft=_previousDraft=null;
+        var lifetime=_life;
+        _life=new();
+        lifetime.Cancel();
+        lifetime.Dispose();
+        _cancel?.Close();
+        _cancel=null;
+        ClearOwnError();
+        Notice.Clear();
+        _message="Документ недоступен. Проверьте текущего сотрудника и право просмотра.";
+        StateHasChanged();
+        // Не ждём завершения ввода для скрытия DOM. Прежняя область никогда не передаётся новому субъекту.
+        foreach (var registration in new[]{draft,previousDraft}.OfType<ClayDraftRegistration>().Distinct())
+        {
+            try { await registration.CloseRamAsync(); }
+            catch (Exception)
+            {
+                try { await registration.DisposeAsync(); }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException) { }
+            }
+        }
+    }
 
     private async Task OpenAsync(string address)
     {
         var generation=++_generation;
         _address=address;
+        _draftOwner=new();
         _modal=_closed=_ready=_lateInput=_external=_cleanup=_closing=_working=_register=false;
         _loading=true;
         _page=null;
@@ -190,9 +274,15 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
     {
         Unsubscribe();
         _page=model;
+        if (Drafts.IsEnabled) model.AttachDraft(_draftOwner,ct=>ProtectInputAsync(model,ct));
         ClearOwnError();
         _events=new(()=>ChangedAsync(model),()=>IndependentAsync(model),
-            (message,failure)=> { if (Current(model)) Error(message,failure); },_life.Token,_draft,_root+"-portal",
+            (message,failure)=>
+            {
+                if (!Current(model)) return;
+                if (model.AccessLost(failure)) _=DeniedAsync(model);
+                else Error(message,failure);
+            },_life.Token,_draft,_root+"-portal",
             open=>{ if (Current(model)) SetModal(open); });
         _lateInput=false;
         _register=register;
@@ -224,13 +314,15 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         {
             var input=_input;
             var registration=(_draft!=_previousDraft ? _draft : null)??await Drafts.RegisterRamHandleAsync(Options.FormKey,$"{view.Type}/{view.Id}",
-                view.Employee.ToString(System.Globalization.CultureInfo.InvariantCulture),1,$"#{_root}, .{_root}-portal",Guid.NewGuid(),token);
+                view.Employee.ToString(System.Globalization.CultureInfo.InvariantCulture),2,$"#{_root}, .{_root}-portal",_draftOwner.Instance,token);
             if (!Current(model)) { await registration.DisposeAsync(); return; }
             _draft=registration;
             _events=_events with { Draft=registration };
             if (registration.Restore.HasDraft)
             {
-                if (input!=_input) throw new InvalidOperationException("Ввод изменился во время регистрации.");
+                if (input!=_input || registration.IsEnabled &&
+                    (await registration.ReadEditorCloseStateAsync(token)).Revision!=registration.Restore.Revision)
+                    throw new InvalidOperationException("Ввод изменился во время регистрации.");
                 var typed=registration.Restore.TypedScopes?.GetValueOrDefault("main")??registration.Restore.TypedState;
                 if (!string.IsNullOrEmpty(typed)) await model.RestoreAsync(typed,token);
                 if (!Current(model)) return;
@@ -259,31 +351,65 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         _message=null;
         StateHasChanged();
         if (_draft is not {} draft || !_ready) return;
-        var text=model.View.Modified || model.View.Unknown || _lateInput ? model.Draft : null;
-        _savingDraft=PersistAsync(_savingDraft,draft,model,text);
+        _savingDraft=PersistAsync(_savingDraft,draft,model);
         await _savingDraft;
     }
 
-    private async Task PersistAsync(Task previous,ClayDraftRegistration draft,TPage owner,string? text)
+    private async Task PersistAsync(Task previous,ClayDraftRegistration draft,TPage owner)
     {
         try
         {
             await previous;
-            if (_closing || !Current(owner) || draft!=_draft) return;
-            if (text==null)
+            if (_closing || !Current(owner) || draft!=_draft || !draft.IsEnabled) return;
+            // Снимок формируем только после предыдущей записи. Поздний autosave не может затереть запрет повтора.
+            var view=owner.View;
+            if (!view.Modified && view.Unconfirmed==null && !view.Unknown && !_lateInput)
             {
                 var state=await draft.ReadEditorScopeAsync("main",_life.Token);
-                if (!_closing && Current(owner) && !owner.View.Modified && !_lateInput && draft==_draft)
+                if (!_closing && Current(owner) && !owner.View.Modified && owner.View.Unconfirmed==null && !owner.View.Unknown && !_lateInput && draft==_draft)
                     await ClearMainAsync(draft,state.Revision,_life.Token);
                 return;
             }
-            var revision=await draft.SaveTypedScopeAsync("main",text,_life.Token);
+            var revision=await draft.SaveTypedScopeAsync("main",owner.Draft,_life.Token);
             if (draft.IsEnabled && revision<=0) throw new InvalidOperationException("Не получена ревизия.");
         }
         catch (Exception ex)
         {
             if (Current(owner) && draft==_draft) Error("Черновик не сохранён. Проверьте подключение.",ex);
         }
+    }
+
+    // Отказ подтверждения перед отправкой останавливает DML. Остальные сохранения проходят через ту же очередь.
+    private Task ProtectInputAsync(TPage owner,CancellationToken ct)
+    {
+        if (!Current(owner) || !_ready || _draft is not {} draft || _cleanup || _closing)
+            throw new InvalidOperationException("Редактор не готов к записи.");
+        if (!draft.IsEnabled) return Task.CompletedTask;
+        var pending=ProtectAfterAsync(_savingDraft,draft,owner,_input,ct);
+        _savingDraft=DrainAsync(pending);
+        return pending;
+
+        static async Task DrainAsync(Task pending)
+        {
+            try { await pending; }
+            catch { /* Исключение получает отправитель команды. Следующий autosave сохраняет право на попытку. */ }
+        }
+    }
+
+    private async Task ProtectAfterAsync(Task previous,ClayDraftRegistration draft,TPage owner,long input,CancellationToken ct)
+    {
+        await previous;
+        ct.ThrowIfCancellationRequested();
+        if (!Current(owner) || draft!=_draft || input!=_input) throw new OperationCanceledException();
+        var before=await draft.ReadEditorScopeAsync("main",ct);
+        if (!Current(owner) || draft!=_draft || input!=_input || owner.View.Unconfirmed==null)
+            throw new OperationCanceledException();
+        var revision=await draft.SaveTypedScopeAsync("main",owner.Draft,ct);
+        var health=await draft.GetHealthAsync(ct);
+        if (!Current(owner) || draft!=_draft || input!=_input || revision!=before.Revision+1 ||
+            !health.Healthy || health.PersistedRevision<revision || health.Revision!=revision)
+            throw new InvalidOperationException("Ввод изменился до отправки команды.");
+        _transferRevision=revision;
     }
 
     private async Task DescribeAsync(TPage model,string? text)
@@ -318,11 +444,15 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         if (_page?.View is not { Id:>0,Signs.HasForm:true } view || _working) return;
         try
         {
-            var url=DocumentEntry.Address(new(Navigation.Uri),view.Id,true,messages);
+            var page=_page;
+            var zone=await DocumentTime.ClientAsync(JS,_life.Token);
+            if (!Current(page) || page.View.Id!=view.Id || page.View.Unknown || !await CheckAccessAsync(page)) return;
+            var url=DocumentEntry.Address(new(Navigation.Uri),view.Id,true,messages,zone);
             if (!await Windows.OpenAsync(url,Options.FormKey+".print",_life.Token))
                 _message="Разрешите открытие окна печати.";
         }
-        catch (Exception ex) { Error("Не удалось открыть печатную форму.",ex); }
+        catch (OperationCanceledException) when (_disposed || _page==null) { }
+        catch (Exception ex) { if (_page?.View.Id==view.Id) Error("Не удалось открыть печатную форму.",ex); }
     }
 
     private void ClearOwnError()
