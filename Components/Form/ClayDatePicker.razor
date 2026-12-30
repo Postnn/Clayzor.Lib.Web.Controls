@@ -48,6 +48,9 @@
     /// <summary>Событие изменения даты.</summary>
     [Parameter] public EventCallback<DateTime?> ValueChanged { get; set; }
 
+    /// <summary>Явное подтверждение в календаре, в том числе повторный выбор принятой даты.</summary>
+    [Parameter] public EventCallback<DateTime?> Submitted { get; set; }
+
     /// <summary>Настройки диапазона, формата и оформления.</summary>
     [Parameter] public ClayDatePickerOptions? Options { get; set; }
 
@@ -65,7 +68,15 @@
     protected override void OnInitialized() => _focus = new(JS);
 
     private void Opened() => _focus.Opened();
-    private Task SubmittedAsync(DateTime? value) => CanAdvance ? _focus.SubmittedAsync(value) : Task.CompletedTask;
+    private async Task SubmittedAsync(DateTime? value)
+    {
+        if (!CanAdvance) return;
+        // Родитель получает выбор в том же событии. Задержка запроса фокуса не
+        // должна откладывать принятие даты до следующей ручной правки.
+        var focus = _focus.SubmittedAsync(value);
+        if (Submitted.HasDelegate) await Submitted.InvokeAsync(value);
+        await focus;
+    }
     private Task ClosedAsync() => _focus.ClosedAsync(Value, CanAdvance && !_picker.HasErrors);
 
     /// <inheritdoc />

@@ -3,9 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Clayzor.Lib.Web.Controls.Components.Form;
 
-internal static partial class ClayDateText
+/// <summary>Разбор ручного ввода по правилам календаря Clayzor.</summary>
+public static partial class ClayDateText
 {
-    internal static bool TryParse(string? input, DateTime today, out DateTime? value)
+    /// <summary>Подставляет пропущенные части из today. Пустой ввод даёт null, ошибочный возвращает false.</summary>
+    public static bool TryParse(string? input, DateTime today, out DateTime? value)
     {
         value = null;
         if (string.IsNullOrWhiteSpace(input))
