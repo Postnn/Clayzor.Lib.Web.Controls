@@ -646,6 +646,13 @@ if (typeof MutationObserver !== "undefined" && document.body?.querySelectorAll) 
     }, true);
     window.addEventListener("resize", () => {
         if (current) requestAnimationFrame(() => { if (current?.dialog.isConnected) keepOnScreen(current.dialog); });
+        // У перетаскиваемых окон ЭФ координаты MudEx абсолютные. При смене размера окна
+        // браузера вернём заголовок и кнопки в видимую область без обратного вызова .NET.
+        const dialogs = document.querySelectorAll(".mud-dialog.clay-document-dialog");
+        if (dialogs.length) requestAnimationFrame(() => {
+            for (const dialog of dialogs)
+                if (dialog !== current?.dialog && dialog.isConnected && visible(dialog)) keepOnScreen(dialog);
+        });
     });
     new MutationObserver(records => {
         if (current && !current.dialog.isConnected) return scheduleDialog();

@@ -18,6 +18,11 @@ public sealed class ClayDocumentQuestions(IDialogService dialogs,bool editing,Fu
         DragMode=MudDialogDragMode.Simple,CloseOnEscapeKey=true,BackdropClick=false,
         CloseButton=closeButton,FullWidth=!editorCancel,MaxWidth=MaxWidth.Small,
         BackgroundClass=editorCancel ? "clay-editor-backdrop" : null,
+        // При KeepRelations MudEx 9.4.1 подключает ResizeObserver даже при Resizeable=false.
+        // Отложенный OnResized закрытого вопроса мог отправиться после отключения Blazor.
+        KeepRelations=false,Resizeable=false,KeepMaxSizeConstraints=true,
+        DialogAppearance=new MudBlazor.Extensions.Core.MudExAppearance
+            {Class="clay-document-dialog clay-dialog--narrow",KeepExisting=true},
         Animations=[],AnimationDuration=TimeSpan.Zero,AnimateClose=false
     };
 
