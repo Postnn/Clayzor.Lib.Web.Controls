@@ -66,7 +66,7 @@ public partial class ClayDocumentEditor<TPage>
         await ReadFreshAsync(owner,observed,false);
     }
 
-    private async Task ReadFreshAsync(TPage owner,ClayEditorState state,bool resetting,bool fromOther=false)
+    private async Task ReadFreshAsync(TPage owner,ClayEditorState? state,bool resetting,bool fromOther=false)
     {
         if (!Current(owner) || _entry==null || _cleanup || _working || !_ready || Unresolved || !fromOther && owner.View.Busy) return;
         var ticket=++_reading;
@@ -80,6 +80,12 @@ public partial class ClayDocumentEditor<TPage>
             if (fresh.View.Id!=before.Id || fresh.View.Type!=before.Type || fresh.View.Employee!=before.Employee)
             {
                 await DeniedAsync(owner);
+                return;
+            }
+            // Без снимка клиентского ввода можно сравнить версию источника, но нельзя подменять форму.
+            if (state==null)
+            {
+                if (fromOther && !owner.SameSource(fresh)) owner.Conflict();
                 return;
             }
             var current=await ReadStateAsync();
@@ -125,12 +131,8 @@ public partial class ClayDocumentEditor<TPage>
         if (_working || _closing || _cleanup) { _external=true; return; }
         var connection=_clientReads;
         var state=await ReadStateAsync();
-        if (connection!=_clientReads) return;
-        if (state==null)
-        {
-            if (Current(owner)) { owner.Conflict(); StateHasChanged(); }
-            return;
-        }
+        if (connection!=_clientReads || !Current(owner)) return;
+        if (_working || _closing || _cleanup) { _external=true; return; }
         await ReadFreshAsync(owner,state,false,true);
     }
 
