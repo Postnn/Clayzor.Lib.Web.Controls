@@ -25,18 +25,21 @@ public partial class ClayDocumentEditor<TPage>
     private async Task<ClayEditorState?> ReadStateAsync()
     {
         if (_page is not {} owner || _working || _closing || _disposed || _closed) return null;
+        using var read=CancellationTokenSource.CreateLinkedTokenSource(_life.Token,_clientReads.Token);
+        var token=read.Token;
         var state=owner.View;
         var input=_input;
         var draft=_draft;
         try
         {
-            await _savingDraft;
-            var raw=draft==null ? null : await draft.ReadEditorCloseStateAsync(_life.Token);
-            if (!Current(owner) || draft!=_draft || input!=_input || state.Revision!=owner.View.Revision) return null;
-            var pending=raw?.HasRaw==true && draft!=null && (await draft.ReadEditorScopeAsync("main",_life.Token)).HasRaw;
-            if (!Current(owner) || draft!=_draft || input!=_input || state.Revision!=owner.View.Revision) return null;
+            await _savingDraft.WaitAsync(token);
+            var raw=draft==null ? null : await draft.ReadEditorCloseStateAsync(token);
+            if (token.IsCancellationRequested || !Current(owner) || draft!=_draft || input!=_input || state.Revision!=owner.View.Revision) return null;
+            var pending=raw?.HasRaw==true && draft!=null && (await draft.ReadEditorScopeAsync("main",token)).HasRaw;
+            if (token.IsCancellationRequested || !Current(owner) || draft!=_draft || input!=_input || state.Revision!=owner.View.Revision) return null;
             return new(state.Modified || _lateInput || Unresolved || AwaitingRestore || pending,_generation,state.Revision,raw?.Revision,input);
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
         catch (Exception ex) { if (Current(owner)) Error("Не удалось проверить текущий ввод.",ex); return null; }
     }
 
@@ -120,7 +123,9 @@ public partial class ClayDocumentEditor<TPage>
     {
         if (!Current(owner) || owner.View.Unknown) return;
         if (_working || _closing || _cleanup) { _external=true; return; }
+        var connection=_clientReads;
         var state=await ReadStateAsync();
+        if (connection!=_clientReads) return;
         if (state==null)
         {
             if (Current(owner)) { owner.Conflict(); StateHasChanged(); }
@@ -140,6 +145,8 @@ public partial class ClayDocumentEditor<TPage>
         var input=_input;
         var token=_events.Lifetime;
         var draft=_draft;
+        using var preparation=CancellationTokenSource.CreateLinkedTokenSource(token,_clientReads.Token);
+        var started=false;
         _working=true;
         _message=null;
         ++_reading;
@@ -150,13 +157,17 @@ public partial class ClayDocumentEditor<TPage>
             // актуальная проверка, а после ожидания — всё тот же владелец и тот же ввод.
             if (!await CheckAccessAsync(owner) || draft!=_draft || token.IsCancellationRequested ||
                 initial.Revision!=owner.View.Revision || input!=_input || owner.View.Blocked) return;
-            await _savingDraft;
-            await draft.EnsureScopesCanBeAcceptedAsync(["main"],token);
-            var baseline=await draft.ReadEditorCloseStateAsync(token);
+            var readToken=preparation.Token;
+            await _savingDraft.WaitAsync(readToken);
+            await draft.EnsureScopesCanBeAcceptedAsync(["main"],readToken);
+            var baseline=await draft.ReadEditorCloseStateAsync(readToken);
             if (!Current(owner) || initial.Revision!=owner.View.Revision || input!=_input) return;
             _transferRevision=baseline.Revision;
-            var zone=action.Command==ClayDocumentCommand.Revoke ? await DocumentTime.ClientAsync(JS,token) : null;
+            var zone=action.Command==ClayDocumentCommand.Revoke ? await DocumentTime.ClientAsync(JS,readToken) : null;
+            readToken.ThrowIfCancellationRequested();
             if (!Current(owner) || initial.Revision!=owner.View.Revision || input!=_input) return;
+            // После передачи команды действуют только срок жизни редактора и обычная защита неизвестного исхода.
+            started=true;
             var result=await owner.ExecuteAsync(action,new ClayDocumentQuestions(Dialogs,initial.Id>0,async key=>
             {
                 if (!Current(owner) || owner.View.Id!=key) throw new OperationCanceledException();
@@ -230,6 +241,11 @@ public partial class ClayDocumentEditor<TPage>
                 ClayDocumentCommand.Revoke=>"Подпись снята.",
                 _=>"Документ сохранён."
             }),result.Failure!=null ? Severity.Warning : Severity.Success);
+        }
+        catch (OperationCanceledException) when (!started && preparation.IsCancellationRequested)
+        {
+            if (Current(owner) && !token.IsCancellationRequested)
+                _message="Соединение прервалось до отправки команды. Проверьте ввод.";
         }
         catch (Exception ex)
         {

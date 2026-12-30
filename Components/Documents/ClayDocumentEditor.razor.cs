@@ -17,6 +17,7 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
 {
     [Inject] private IServiceProvider Services { get; set; }=null!;
     private ClayPresenceCircuit? _circuit;
+    private CancellationTokenSource _clientReads=new();
     private ClayPresenceTarget? _watched,_target;
     private bool _receiving;
 
@@ -147,8 +148,14 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
 
     private void ConnectionChanged()
     {
-        if (!_disposed && _circuit?.Connected==true && _page is {} owner)
-            _=RequestRefreshAsync(owner);
+        if (_disposed) return;
+        // Ответ JS на чтение со старого соединения может не прийти вообще.
+        // Отзываем только ожидание состояния панели, без отмены сохранения или защитной записи.
+        var previous=_clientReads;
+        _clientReads=new();
+        previous.Cancel();
+        previous.Dispose();
+        if (_circuit?.Connected==true && _page is {} owner) _=RequestRefreshAsync(owner);
     }
 
     // Потеря видимости важнее открытого вопроса, запрета повтора и неподтверждённого ввода.
@@ -425,8 +432,11 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
             }
             if (!view.Modified && view.Unconfirmed==null && !Unresolved && !_lateInput)
             {
-                var state=await draft.ReadEditorScopeAsync("main",_life.Token);
-                if (!_closing && Current(owner) && !owner.View.Modified && owner.View.Unconfirmed==null && !Unresolved && !_lateInput && draft==_draft)
+                using var read=CancellationTokenSource.CreateLinkedTokenSource(_life.Token,_clientReads.Token);
+                ClayDraftEditorScopeState state;
+                try { state=await draft.ReadEditorScopeAsync("main",read.Token); }
+                catch (OperationCanceledException) when (read.IsCancellationRequested) { return; }
+                if (!read.IsCancellationRequested && !_closing && Current(owner) && !owner.View.Modified && owner.View.Unconfirmed==null && !Unresolved && !_lateInput && draft==_draft)
                     await ClearMainAsync(draft,state.Revision,_life.Token);
                 return;
             }
@@ -568,6 +578,8 @@ public partial class ClayDocumentEditor<TPage> where TPage:class,IClayDocumentPa
         // На той же странице может сразу появиться новое представление с собственной сверкой.
         ClearOwnError();
         if (_circuit!=null) _circuit.Changed-=ConnectionChanged;
+        _clientReads.Cancel();
+        _clientReads.Dispose();
         _life.Cancel();
         _life.Dispose();
         Unsubscribe();
