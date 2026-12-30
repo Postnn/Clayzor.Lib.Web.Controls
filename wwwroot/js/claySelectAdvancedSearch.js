@@ -149,7 +149,15 @@ window.claySelectAdvancedSearch = window.claySelectAdvancedSearch || {
             request.child.close();
     },
 
-    returnValue: function (requestId, value) {
+    // Только подтверждённый отказ позволяет заменить результат другой строкой.
+    // Прежние потребители returnValue по-прежнему получают bool.
+    returnDecision: async function (requestId, value) {
+        let rejected = false;
+        const sent = await this.returnValue(requestId, value, () => { rejected = true; });
+        return sent ? 'Accepted' : rejected ? 'Rejected' : 'Unavailable';
+    },
+
+    returnValue: function (requestId, value, onReject = null) {
         const opener = window.opener;
         if (!opener || opener.closed || !/^[a-f\d]{32}$/i.test(requestId) || value == null) return false;
         const query = new Map();
@@ -196,6 +204,7 @@ window.claySelectAdvancedSearch = window.claySelectAdvancedSearch || {
                 if (decision === 'Rejected') {
                     prepared.revision++;
                     prepared.json = null;
+                    if (typeof onReject === 'function') onReject();
                 }
                 resolve(decision === 'Accepted');
                 if (decision === 'Accepted') window.close();
