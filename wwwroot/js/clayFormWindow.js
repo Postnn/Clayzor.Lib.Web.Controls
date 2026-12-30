@@ -5,9 +5,9 @@ window.clayFormWindow = {
     refreshTargets: new Map(),
     childRefreshTargets: new WeakMap(),
 
-    registerRefresh(registrationId, dotnetRef) {
+    registerRefresh(registrationId, dotnetRef, ...context) {
         if (this.refreshTargets.size === 0) this.previousRefresh = window.refresh;
-        const refresh = () => dotnetRef.invokeMethodAsync('RefreshFromChildAsync');
+        const refresh = () => dotnetRef.invokeMethodAsync('RefreshFromChildAsync', ...context);
         this.refreshTargets.delete(registrationId);
         this.refreshTargets.set(registrationId, refresh);
         this.refreshId = registrationId;

@@ -190,7 +190,21 @@ public partial class ClayDocumentEditor<TPage>
                 if (!Current(owner)) return;
             }
             if (changed && accepted.Id>0)
+            {
                 await Changes.PublishAsync(accepted.Type,accepted.Id,_subscription);
+                if (Current(owner) && Options.NotifyOwnerAsync is {} notify)
+                {
+                    bool acknowledged;
+                    try { acknowledged=await notify(token); }
+                    catch (Exception) { acknowledged=false; }
+                    if (!Current(owner)) return;
+                    if (!acknowledged)
+                    {
+                        Notice.Add("Изменения сохранены. Обновите список в исходном окне.",Severity.Warning);
+                        if (action.Command==ClayDocumentCommand.Ok) return;
+                    }
+                }
+            }
             if (!Current(owner)) return;
             if (result.Failure!=null) Error(result.Message,result.Failure);
             else if (!result.Completed && result.Message!=null) Notice.Clear();

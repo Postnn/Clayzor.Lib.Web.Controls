@@ -20,6 +20,8 @@ public sealed class ClayDocumentEditorOptions
     public string Title { get; set; } = "Документ";
     /// <summary>Разрешённые бизнес-формой поля для входного основания.</summary>
     public IReadOnlyCollection<int> BasisFields { get; set; } = [];
+    /// <summary>Перечитать данные владельца окна после подтверждённого изменения. Отказ доставки не отменяет запись.</summary>
+    public Func<CancellationToken,Task<bool>>? NotifyOwnerAsync { get; set; }
     /// <summary>Дополнительные бланки в стандартном меню печати. По умолчанию доступны только две основные команды.</summary>
     public IReadOnlyList<ClayDocumentPrintTemplate> PrintTemplates { get; set; } = [];
 }

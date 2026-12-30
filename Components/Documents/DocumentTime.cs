@@ -8,7 +8,7 @@ namespace Clayzor.Lib.Web.Controls.Components.Documents;
 public static class DocumentTime
 {
     /// <summary>Определяет зону до перехода в печать без добавления сценариев в статический HTML.</summary>
-    internal static async Task<TimeZoneInfo?> ClientAsync(IJSRuntime js,CancellationToken ct)
+    public static async Task<TimeZoneInfo?> ClientAsync(IJSRuntime js,CancellationToken ct)
     {
         try
         {
