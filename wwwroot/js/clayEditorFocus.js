@@ -68,6 +68,14 @@ document.addEventListener("keydown", event => {
 }, true);
 document.addEventListener("input", recordInteraction, true);
 document.addEventListener("click", event => {
+    // Календарь ЭФ становится виден до ответа сервера, переводящего фокус с иконки в поле.
+    // Первый Escape должен сразу получить штатный обработчик поля.
+    const icon = event.target?.closest?.(".clay-date .mud-input-adornment-icon-button");
+    if (event.isTrusted && icon && document.activeElement === icon && icon.closest(".clay-document") &&
+        !icon.closest(".clay-grid,.clay-tree,[role=grid],[role=tree]")) {
+        const input = icon.closest(".clay-date")?.querySelector("input[data-clay-picker-key][data-clay-picker-kind=date]");
+        if (input && !input.matches(":disabled") && visible(input)) input.focus({preventScroll:true});
+    }
     const day = event.target?.closest?.(".mud-picker-calendar-day");
     if (event.isTrusted && day?.tagName === "BUTTON" && !day.matches(":disabled") && !day.closest(unavailableSelector))
         capturePopupSelection(day.closest(popupPickerSelector));
