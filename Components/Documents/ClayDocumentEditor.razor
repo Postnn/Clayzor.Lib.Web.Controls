@@ -35,8 +35,11 @@ else
                     <div class="clay-document" inert="@_modal" id="@_root" data-draft-scope="main" data-document-ready="@(_ready?"yes":"no")" @oninput="TrackInput">
                         <header class="clay-document-heading">
                             <ClayDocumentTitle DocumentId="state.Id" Text="@state.Title" />
-                            <ClayDocumentSignatures Panel="state.Signs" Busy="@(!_ready || _working || state.Busy)"
-                                                OnExecute="ExecuteAsync" OnEmployee="OnEmployee" />
+                            @if(!Options.HideSignaturePanel)
+                            {
+                                <ClayDocumentSignatures Panel="state.Signs" Busy="@(!_ready || _working || state.Busy)"
+                                                        OnExecute="ExecuteAsync" OnEmployee="OnEmployee" />
+                            }
                         </header>
                         <div class="clay-document-scroll">
                             @if (state.Unknown)

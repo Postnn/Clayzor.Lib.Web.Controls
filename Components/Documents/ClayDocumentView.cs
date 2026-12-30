@@ -12,6 +12,8 @@ public sealed class ClayDocumentEditorOptions
 {
     /// <summary>Размещение подписей общих реквизитов документа.</summary>
     public ClayLabelPlacement HeaderLabelPlacement { get; set; } = ClayLabelPlacement.Above;
+    /// <summary>Скрыть панель подписей во встроенном режиме. Допуск команды отдельно проверяет сессия.</summary>
+    public bool HideSignaturePanel { get; set; }
     /// <summary>Команду удаления включает явно только поддерживающая её форма.</summary>
     public bool ShowDelete { get; set; }
     /// <summary>Стабильный ключ формы для её собственных черновиков.</summary>
