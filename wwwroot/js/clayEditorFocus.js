@@ -68,16 +68,16 @@ document.addEventListener("keydown", event => {
 }, true);
 document.addEventListener("input", recordInteraction, true);
 
-function formDate(element) {
-    return element?.closest(".clay-document") && !element.closest(".clay-grid,.clay-tree,[role=grid],[role=tree]");
+function inDocumentForm(element) {
+    return element?.closest(".clay-document") && !element.closest('.clay-grid, .clay-tree, [role="grid"], [role="tree"]');
 }
 const dateInputSelector = "input[data-clay-picker-key][data-clay-picker-kind=date]";
 
-// В Firefox при переходе на другую страницу blur даты приходит уже после pagehide
+// В Firefox при переходе на другую страницу blur поля приходит уже после pagehide
 // и отключения Blazor. До pagehide (включая отмену перехода) ввод обрабатывается штатно.
 globalThis.addEventListener?.("pagehide", () => {
     const input = document.activeElement;
-    if (!input?.matches(dateInputSelector) || !formDate(input)) return;
+    if (!input?.matches("input, textarea, select") || !inDocumentForm(input)) return;
     const stopLateBlur = event => {
         if (event.isTrusted && event.target === input) event.stopPropagation();
     };
@@ -89,7 +89,7 @@ document.addEventListener("click", event => {
     // Календарь ЭФ становится виден до ответа сервера, переводящего фокус с иконки в поле.
     // Первый Escape должен сразу получить штатный обработчик поля.
     const icon = event.target?.closest?.(".clay-date .mud-input-adornment-icon-button");
-    if (event.isTrusted && icon && document.activeElement === icon && formDate(icon)) {
+    if (event.isTrusted && icon && document.activeElement === icon && inDocumentForm(icon)) {
         const input = icon.closest(".clay-date")?.querySelector(dateInputSelector);
         if (input && !input.matches(":disabled") && visible(input)) input.focus({preventScroll:true});
     }
